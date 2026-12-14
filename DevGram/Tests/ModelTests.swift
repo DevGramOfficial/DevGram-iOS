@@ -1,0 +1,52 @@
+import Foundation
+
+@main
+struct ModelTests {
+    static func main() async throws {
+        let account = DGAccount(id: 101, name: "Alex", russian: false)
+        let other = DGAccount(id: 202, name: "Sam", russian: true)
+        precondition(account.key("palette") != other.key("palette"))
+        precondition(DGPalette.parse("FFa001") == 0xffa001)
+        precondition(DGPalette.parse("#000001") == 1)
+        precondition(DGPalette.parse("1234567") == nil && DGPalette.parse("x12abc") == nil)
+        let badges = Data(#"{"101":{"t":"Hi {name}","i":42},"202":1}"#.utf8)
+        let badge = try DGBadge.lookup(badges, account: account)
+        let legacy = try DGBadge.lookup(badges, account: other)
+        let missing = try DGBadge.lookup(Data("{}".utf8), account: account)
+        precondition(badge == DGBadge(title: "Hi Alex", number: 42))
+        precondition(legacy?.title == "Поддержал DevGram" && missing == nil)
+        var query = DGQuery()
+        query.text = "A&B + Я"
+        let url = query.url(offset: -5)
+        let fields = URLComponents(url: url, resolvingAgainstBaseURL: false)!.queryItems!
+        precondition(fields.first { $0.name == "q" }?.value == query.text)
+        precondition(fields.first { $0.name == "offset" }?.value == "0")
+        precondition(url.absoluteString.contains("%2B"))
+        let digest = String(repeating: "a", count: 64)
+        func work(_ reference: String) throws -> DGWork {
+            let item = #"{"id":1234567890123,"title":"Blue","preview":"\#(reference)","document":{"bannerColor":-1}}"#
+            return try JSONDecoder().decode(DGWork.self, from: Data(item.utf8))
+        }
+        let good = try work("asset:\(digest).png")
+        precondition(good.previewURL?.absoluteString == "https://api.devgram.space/badges/studio/textures/\(digest).png")
+        precondition(good.palette == DGPalette(start: 0xffffff, end: 0xffffff))
+        for bad in ["asset:../\(digest).jpg", "asset:\(digest).svg", "https://example.com/a.png", "asset:\(digest).jpg?x"] {
+            let item = try work(bad)
+            precondition(item.previewURL == nil)
+        }
+        let advanced = settingsSections(SettingsFacts()).first { $0.section == .advanced }!.rows
+        precondition(advanced.filter { $0 == .devGram }.count == 1)
+        precondition(advanced.firstIndex(of: .devGram)! + 1 == advanced.firstIndex(of: .appearance)!)
+        print("DevGram model tests passed")
+        if CommandLine.arguments.contains("--live") {
+            for frames in [false, true] {
+                let page = try await DGAPI.page(DGQuery(frames: frames), offset: 0)
+                print("Public workshop, frames=\(frames), count=\(page.works.count)")
+                if let url = page.works.compactMap(\.previewURL).first {
+                    let bytes = try await DGAPI.data(url)
+                    precondition(!bytes.isEmpty)
+                }
+            }
+        }
+    }
+}

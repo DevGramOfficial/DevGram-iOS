@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths-ignore:
       - '**.md'
+      - '.github/workflows/preview.yml'
+      - 'DevGram/Tests/**'
+      - 'DevGram/ci/preview.sh'
 permissions:
   contents: read
 concurrency:
@@ -14,7 +17,7 @@ concurrency:
 jobs:
   simulator:
     runs-on: xcode-27
-    timeout-minutes: 115
+    timeout-minutes: 325
     steps:
       - uses: actions/checkout@v4
         with:

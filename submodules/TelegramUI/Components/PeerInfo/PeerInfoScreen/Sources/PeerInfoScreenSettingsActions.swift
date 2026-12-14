@@ -154,6 +154,11 @@ extension PeerInfoScreenNode {
             push(controller)
         case .dataAndStorage:
             push(dataAndStorageController(context: self.context))
+        case .devGram:
+            Task { @MainActor [weak self] in
+                guard let self, let controller = self.controller else { return }
+                presentDevGramSettings(from: controller, context: self.context, name: self.data?.peer?.compactDisplayTitle)
+            }
         case .appearance:
             push(themeSettingsController(context: self.context))
         case .language:

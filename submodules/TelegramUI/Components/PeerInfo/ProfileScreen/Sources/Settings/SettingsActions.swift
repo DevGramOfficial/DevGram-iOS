@@ -38,6 +38,7 @@ enum SettingsDestination {
     case privacyAndSecurity
     case passwordSetup
     case dataAndStorage
+    case devGram
     case appearance
     case language
     case premium
@@ -208,6 +209,8 @@ extension SettingsScreen {
             self.trimPush(context.sharedContext.makeSetupTwoFactorAuthController(context: context))
         case .dataAndStorage:
             self.trimPush(dataAndStorageController(context: context))
+        case .devGram:
+            presentDevGramSettings(from: self, context: context, name: self.currentData?.peer?.compactDisplayTitle)
         case .appearance:
             self.trimPush(themeSettingsController(context: context))
         case .language:

@@ -1,0 +1,49 @@
+name: DevGram settings checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/preview.yml'
+      - 'DevGram/Tests/**'
+      - 'DevGram/ci/preview.sh'
+      - 'submodules/SettingsUI/Sources/DevGram/**'
+      - 'submodules/TelegramUI/Components/Settings/SettingsModel/**'
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: xcode-27
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            DevGram
+            submodules/SettingsUI/Sources/DevGram
+            submodules/TelegramUI/Components/Settings/SettingsModel
+      - name: Select Xcode
+        run: |
+          version=$(python3 -c 'import json;print(json.load(open("versions.json"))["xcode"])')
+          sudo xcode-select -s "/Applications/Xcode_${version}.app/Contents/Developer"
+          xcodebuild -version
+      - name: Verify model and settings layout
+        run: |
+          xcrun swiftc -parse-as-library -swift-version 5 -warnings-as-errors \
+            submodules/SettingsUI/Sources/DevGram/DGModel.swift \
+            submodules/TelegramUI/Components/Settings/SettingsModel/Sources/SettingsRows.swift \
+            DevGram/Tests/ModelTests.swift -o "$RUNNER_TEMP/model-tests"
+          "$RUNNER_TEMP/model-tests"
+      - name: Compile and run settings on iPhone simulator
+        run: DevGram/ci/preview.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: DevGram-Settings-QA
+          path: |
+            build/preview/*.png
+            build/preview/*.mp4
+            build/preview/*.zip
+            build/preview/*.log
+          retention-days: 3
