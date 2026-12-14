@@ -120,6 +120,11 @@ enum DGAPI {
     static let origin = URL(string: "https://api.devgram.space")!
     private static let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
+        #if DEVGRAM_PREVIEW
+        if CommandLine.arguments.contains("--fixture") {
+            config.protocolClasses = [WorkshopFixture.self]
+        }
+        #endif
         config.timeoutIntervalForRequest = 12
         config.timeoutIntervalForResource = 25
         config.httpMaximumConnectionsPerHost = 3

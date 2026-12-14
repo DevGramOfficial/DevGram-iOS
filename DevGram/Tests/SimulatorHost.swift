@@ -39,3 +39,52 @@ struct DevGramPreview: App {
         }
     }
 }
+
+// Offline data is confined to the simulator test app. Network runs use the normal public endpoint.
+final class WorkshopFixture: URLProtocol {
+    override class func canInit(with request: URLRequest) -> Bool {
+        request.url?.host == "api.devgram.space"
+    }
+
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        guard let url = request.url, let client else { return }
+        let bytes: Data
+        let type: String
+        let marker: String
+        if url.lastPathComponent == "workshop.json" {
+            let titles = ["Ночное небо", "Тихий океан", "Северное сияние", "Вечерний город"]
+            let works: [[String: Any]] = titles.enumerated().map { i, title in
+                let digest = String(repeating: String(i + 1), count: 64)
+                return ["id": i + 1, "title": title, "author": ["name": "DevGram"],
+                        "preview": "asset:" + digest + ".png", "likes": 10 + i, "installs": 25 + i]
+            }
+            bytes = try! JSONSerialization.data(withJSONObject: ["ok": true, "works": works])
+            type = "application/json"
+            marker = "page"
+        } else if url.path.contains("/textures/") {
+            let digit = String(url.lastPathComponent.prefix(1))
+            guard let image = Bundle.main.url(forResource: "preview" + digit, withExtension: "png"),
+                  let content = try? Data(contentsOf: image) else {
+                client.urlProtocol(self, didFailWithError: URLError(.fileDoesNotExist))
+                return
+            }
+            bytes = content
+            type = "image/png"
+            marker = "image-" + digit
+        } else {
+            client.urlProtocol(self, didFailWithError: URLError(.unsupportedURL))
+            return
+        }
+        let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil,
+                                       headerFields: ["Content-Type": type, "Content-Length": String(bytes.count)])!
+        client.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client.urlProtocol(self, didLoad: bytes)
+        client.urlProtocolDidFinishLoading(self)
+        let path = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Documents/qa-" + marker)
+        try? Data().write(to: path)
+    }
+
+    override func stopLoading() {}
+}

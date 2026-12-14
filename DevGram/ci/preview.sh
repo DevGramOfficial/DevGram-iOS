@@ -7,7 +7,7 @@ if [[ "${1:-all}" != record ]]; then
 mkdir -p "$app"
 sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
 xcrun --sdk iphonesimulator swiftc -sdk "$sdk" -target arm64-apple-ios15.0-simulator -swift-version 5 \
-  -warnings-as-errors -parse-as-library submodules/SettingsUI/Sources/DevGram/*.swift \
+  -warnings-as-errors -DDEVGRAM_PREVIEW -parse-as-library submodules/SettingsUI/Sources/DevGram/*.swift \
   submodules/Camera/Sources/DevGramRoundVideo.swift DevGram/Tests/SimulatorHost.swift -o "$app/DevGramPreview"
 python3 - "$app" <<'PY'
 import plistlib,sys
@@ -19,6 +19,11 @@ with (Path(sys.argv[1])/"Info.plist").open("wb") as file:
         CFBundleSupportedPlatforms=["iPhoneSimulator"], MinimumOSVersion="15.0", UIDeviceFamily=[1,2],
         LSRequiresIPhoneOS=True, UILaunchScreen={}), file)
 PY
+# Use actual tall simulator screenshots to test thumbnail clipping without a network dependency.
+cp DevGram/Tests/Previews/dark.png "$app/preview1.png"
+cp DevGram/Tests/Previews/light.png "$app/preview2.png"
+cp DevGram/Tests/Previews/editor.png "$app/preview3.png"
+cp DevGram/Tests/Previews/light.png "$app/preview4.png"
 codesign --force --sign - "$app"
 ditto -c -k --keepParent "$app" "$out/DevGramPreview.zip"
 fi
@@ -64,4 +69,9 @@ record dark dark
 record dark editor --editor
 # The public Workshop should retain its search and filters while loading. Check that
 # titles, authors, preview artwork and counters stay inside their rows after loading.
-record light workshop --workshop
+record light workshop --workshop --fixture
+evidence="$(xcrun simctl get_app_container "$device" org.devgram.preview data)/Documents"
+test -e "$evidence/qa-page"
+for i in 1 2 3; do test -e "$evidence/qa-image-$i"; done
+# In another process the fixture is not registered, so a service outage stays visible for diagnosis.
+record light live --workshop
