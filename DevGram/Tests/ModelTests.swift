@@ -43,7 +43,7 @@ struct ModelTests {
                 let page = try await DGAPI.page(DGQuery(frames: frames), offset: 0)
                 print("Public workshop, frames=\(frames), count=\(page.works.count)")
                 if let url = page.works.compactMap(\.previewURL).first {
-                    let bytes = try await DGAPI.data(url)
+                    let bytes = try await DGAPI.preview(url)
                     precondition(!bytes.isEmpty)
                 }
             }

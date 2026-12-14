@@ -10,7 +10,7 @@ private enum DGThumbnail {
 
     static func image(_ url: URL) async throws -> UIImage? {
         if let image = cache.object(forKey: url as NSURL) { return image }
-        let bytes = try await DGAPI.data(url, maxBytes: 8 * 1024 * 1024)
+        let bytes = try await DGAPI.preview(url)
         try Task.checkCancellation()
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -32,26 +32,31 @@ private struct DGArt: View {
     @State private var image: UIImage?
 
     var body: some View {
-        ZStack {
-            (work.palette ?? DGPalette.presets[0]).gradient
-            if let image {
-                if full {
-                    Image(uiImage: image).resizable().scaledToFit()
+        // A tall image must not change the proposed card size or paint into the next row.
+        (work.palette ?? DGPalette.presets[0]).gradient
+            .overlay {
+                if let image {
+                    Image(uiImage: image)
+                        .resizable()
+                        .aspectRatio(contentMode: full ? .fit : .fill)
                 } else {
-                    Image(uiImage: image).resizable().scaledToFill()
+                    Image(systemName: "photo")
+                        .font(.title3)
+                        .foregroundColor(.white)
+                        .frame(width: 40, height: 40)
+                        .background(.black.opacity(0.35), in: Circle())
                 }
-            } else {
-                Image(systemName: "photo").font(.title2).foregroundColor(.white.opacity(0.7))
             }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .task(id: work.previewURL) {
-            image = nil
-            guard let url = work.previewURL else { return }
-            let result = try? await DGThumbnail.image(url)
-            if !Task.isCancelled { image = result }
-        }
-        .accessibilityHidden(true)
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .task(id: work.previewURL) {
+                guard let url = work.previewURL else {
+                    image = nil
+                    return
+                }
+                let result = try? await DGThumbnail.image(url)
+                if !Task.isCancelled { image = result }
+            }
+            .accessibilityHidden(true)
     }
 }
 
@@ -142,6 +147,7 @@ struct DGWorkshop: View {
     @State private var request = UUID()
     @State private var offset = 0
     @State private var retry = 0
+    @State private var loaded: Search?
 
     var body: some View {
         List {
@@ -187,6 +193,7 @@ struct DGWorkshop: View {
         .searchable(text: $query.text, prompt: Text(account.label("Название или автор", "Title or author")))
         .onChange(of: query) { _ in offset = 0 }
         .task(id: Search(query: query, offset: offset, retry: retry)) {
+            guard loaded != Search(query: query, offset: offset, retry: retry) else { return }
             await load(offset, debounce: !query.text.isEmpty && offset == 0)
         }
         .refreshable {
@@ -206,7 +213,11 @@ struct DGWorkshop: View {
         request = id
         loading = true
         failed = false
-        if offset == 0 { works = []; next = nil }
+        loaded = nil
+        if offset == 0 {
+            works = []
+            next = nil
+        }
         defer { if request == id { loading = false } }
         do {
             if debounce { try await Task.sleep(nanoseconds: 350_000_000) }
@@ -214,6 +225,7 @@ struct DGWorkshop: View {
             guard request == id, !Task.isCancelled, filter == query else { return }
             var known = Set(works.map(\.id))
             works += page.works.filter { known.insert($0.id).inserted }
+            loaded = Search(query: filter, offset: offset, retry: retry)
             next = page.next.flatMap { $0 > offset && $0 <= 10000 ? $0 : nil }
         } catch {
             if request == id && !Task.isCancelled { failed = true }

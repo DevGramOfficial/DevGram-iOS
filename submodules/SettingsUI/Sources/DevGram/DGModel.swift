@@ -150,6 +150,20 @@ enum DGAPI {
         return body
     }
 
+    // Receive large public previews in chunks. Check the actual file size before decoding.
+    static func preview(_ url: URL) async throws -> Data {
+        guard url.scheme == "https", url.host == origin.host,
+              url.path.hasPrefix("/badges/studio/textures/") else { throw URLError(.badURL) }
+        let (file, response) = try await session.download(from: url)
+        defer { try? FileManager.default.removeItem(at: file) }
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200,
+              http.url == url, http.mimeType?.hasPrefix("image/") == true else { throw URLError(.badServerResponse) }
+        try Task.checkCancellation()
+        guard let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+              size > 0, size <= 8 * 1024 * 1024 else { throw URLError(.dataLengthExceedsMaximum) }
+        return try Data(contentsOf: file)
+    }
+
     static func page(_ query: DGQuery, offset: Int) async throws -> DGPage {
         let body = try await data(query.url(offset: offset))
         let page = try JSONDecoder().decode(DGPage.self, from: body)

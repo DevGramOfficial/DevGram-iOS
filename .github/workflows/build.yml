@@ -57,3 +57,31 @@ jobs:
           if-no-files-found: error
       - if: always()
         run: df -h .
+
+  launch:
+    needs: simulator
+    runs-on: xcode-27
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: DevGram/ci
+      - name: Select pinned Apple toolchain
+        run: |
+          version=$(python3 -c 'import json;print(json.load(open("versions.json"))["xcode"])')
+          sudo xcode-select -s "/Applications/Xcode_${version}.app/Contents/Developer"
+      - uses: actions/download-artifact@v4
+        with:
+          name: DevGram-simulator-${{ github.run_number }}
+      - name: Install the built client and check first launch
+        run: DevGram/ci/launch-client.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DevGram-first-launch
+          path: |
+            build/launch/launch.png
+            build/launch/launch.mp4
+            build/launch/launch.log
+          retention-days: 3
