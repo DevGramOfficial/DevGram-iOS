@@ -2,7 +2,7 @@
 
 DevGram is an unofficial Telegram client for iPhone and iPad. This development tree starts with [Telegram iOS 13.5 at 4334a025](https://github.com/TelegramMessenger/Telegram-iOS/tree/4334a025cfdfcbf10ed5d98d5f07914797e7c19f). It tracks the upstream submodule revisions. The import omits upstream deployment workflows and sample signing identities.
 
-[Full simulator build](https://github.com/DevGramOfficial/DevGram-iOS/actions/workflows/build.yml) · [Settings tests and previews](https://github.com/DevGramOfficial/DevGram-iOS/actions/workflows/preview.yml)
+[Build DevGram](https://github.com/DevGramOfficial/DevGram-iOS/actions/workflows/build.yml) · [Settings tests and previews](https://github.com/DevGramOfficial/DevGram-iOS/actions/workflows/preview.yml)
 
 ## Settings preview
 
@@ -42,7 +42,11 @@ A successful build writes `build/devgram/DevGram-simulator-arm64.zip`. Unzip it 
 
 **Telegram sign-in is unavailable with the public test configuration.** For local testing, copy [simulator.json](DevGram/ci/simulator.json) outside this checkout, supply [your own Telegram application credentials](https://core.telegram.org/api/obtaining_api_id), then pass the path using `DEVGRAM_CONFIGURATION`. Keep the DevGram simulator bundle identifier. Do not publish that file or binaries containing private credentials.
 
-The simulator workflow disables extensions and device provisioning. An iPhone build requires Apple signing and provisioning for the chosen bundle identifiers. No signed iPhone release is provided by this workflow.
+### Device archive
+
+Choose **Run workflow → unsigned-device** under [DevGram iOS](https://github.com/DevGramOfficial/DevGram-iOS/actions/workflows/build.yml), or run `DevGram/ci/build-client.sh unsigned-device` locally. This builds a debug archive for arm64 iPhone and iPad hardware. The workflow checks the Mach-O platform, architecture, bundle name and identifier before uploading `DevGram-unsigned-arm64.ipa`.
+
+Both public targets omit extensions and use the same test configuration. The device archive needs Apple signing and provisioning before installation. It has no working Telegram sign-in credentials. Only the simulator target runs the launch check.
 
 ## Run the checks separately
 
