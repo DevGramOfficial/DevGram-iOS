@@ -26,10 +26,15 @@ test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = "$bundle"
 # Wait for the labelled element before any tap. Save the last tree on failure.
 wait_for() {
   local text=$1
+  echo "Waiting for $text"
   for i in {1..12}; do
-    axe describe-ui > "$out/$family-tree.json"
-    if python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin), ensure_ascii=False))' < "$out/$family-tree.json" | grep -Fqi -- "$text"; then
-      return 0
+    # The simulator can briefly return no accessibility tree during a push or
+    # sheet transition. Retry the observation only, never replay a tap.
+    if axe describe-ui > "$tmp/tree.json" && test -s "$tmp/tree.json"; then
+      cp "$tmp/tree.json" "$out/$family-tree.json"
+      if python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin), ensure_ascii=False))' < "$tmp/tree.json" | grep -Fqi -- "$text"; then
+        return 0
+      fi
     fi
     sleep 1
   done
@@ -40,7 +45,7 @@ wait_for() {
 tap() {
   wait_for "$1"
   axe tap --label "$1"
-  sleep 1
+  sleep 2
 }
 stop_video() {
   if test -n "${rec:-}"; then
