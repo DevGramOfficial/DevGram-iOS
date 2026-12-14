@@ -36,6 +36,8 @@ if [[ "$platform" == IOS ]]; then
     (cd "$stage/rules_apple" && git apply -) < DevGram/ci/deferred-signing.patch
     printf 'build --override_module=rules_apple="%s"\n' "$stage/rules_apple" >> .bazelrc
     echo 'build --features=disable_legacy_signing' >> .bazelrc
+    # Debug IPAs otherwise store all frameworks uncompressed, even for downloads.
+    echo 'build --define=apple.compress_ipa=true' >> .bazelrc
 fi
 configuration="${DEVGRAM_CONFIGURATION:-DevGram/ci/simulator.json}"
 python3 -u build-system/Make/Make.py build \
