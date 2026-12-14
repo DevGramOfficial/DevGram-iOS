@@ -29,7 +29,12 @@ build --copt=-g0
 build --host_copt=-g0
 BAZEL
 if [[ "$platform" == IOS ]]; then
-    # rules_apple supports producing an archive before device signing and provisioning.
+    # This pinned version still tries to package an absent profile when signing is
+    # deferred. Use a disposable module override, leaving the checkout untouched.
+    mkdir "$stage/rules_apple"
+    git -C build-system/bazel-rules/rules_apple archive HEAD | tar -xf - -C "$stage/rules_apple"
+    patch -s -d "$stage/rules_apple" -p1 < DevGram/ci/deferred-signing.patch
+    printf 'build --override_module=rules_apple="%s"\n' "$stage/rules_apple" >> .bazelrc
     echo 'build --features=disable_legacy_signing' >> .bazelrc
 fi
 python3 -u build-system/Make/Make.py build \

@@ -1,0 +1,14 @@
+diff --git a/apple/internal/ios_rules.bzl b/apple/internal/ios_rules.bzl
+--- a/apple/internal/ios_rules.bzl
++++ b/apple/internal/ios_rules.bzl
+@@ -452,6 +452,9 @@ def _ios_application_impl(ctx):
+-    if platform_prerequisites.platform.is_device:
++    # When signature generation is deferred, a profile may arrive at signing time.
++    # Keep normal builds and explicitly supplied profiles on the original path.
++    defer_profile = "disable_legacy_signing" in features and not provisioning_profile
++    if platform_prerequisites.platform.is_device and not defer_profile:
+         processor_partials.append(
+             partials.provisioning_profile_partial(
+                 actions = actions,
+                 profile_artifact = provisioning_profile,
+                 rule_label = label,
