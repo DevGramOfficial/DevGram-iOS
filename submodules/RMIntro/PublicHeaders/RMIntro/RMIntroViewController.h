@@ -70,6 +70,9 @@
 }
 
 @property (nonatomic) CGRect defaultFrame;
+@property (nonatomic, strong) UIImage *welcomeImage;
+// A single, local preview page when the build has no Telegram application credentials.
+@property (nonatomic, copy) NSString *welcomeDescription;
 
 - (instancetype)initWithBackgroundColor:(UIColor *)backgroundColor primaryColor:(UIColor *)primaryColor buttonColor:(UIColor *)buttonColor accentColor:(UIColor *)accentColor regularDotColor:(UIColor *)regularDotColor highlightedDotColor:(UIColor *)highlightedDotColor suggestedLocalizationSignal:(SSignal *)suggestedLocalizationSignal;
 

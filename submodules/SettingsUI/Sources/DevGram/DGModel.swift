@@ -8,6 +8,12 @@ struct DGAccount {
     let name: String
     let russian: Bool
 
+    static func preview(russian: Bool) -> DGAccount {
+        DGAccount(id: 0, name: "DevGram", russian: russian)
+    }
+
+    var isPreview: Bool { id == 0 }
+
     func label(_ ru: String, _ en: String) -> String { russian ? ru : en }
     func key(_ field: String) -> String { "devgram.ios.\(id).\(field)" }
 }

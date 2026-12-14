@@ -31,13 +31,17 @@ public final class AuthorizationSequenceSplashController: ViewController {
     
     private let startButton: SolidRoundedButtonNode
     
-    init(accountManager: AccountManager<TelegramAccountManagerTypes>, account: UnauthorizedAccount, theme: PresentationTheme) {
+    init(accountManager: AccountManager<TelegramAccountManagerTypes>, account: UnauthorizedAccount, theme: PresentationTheme, makePreview: (@MainActor (Bool) -> UIViewController)?) {
         self.accountManager = accountManager
         self.account = account
         self.theme = theme
         
-        self.suggestedLocalization.set(.single(nil)
-        |> then(TelegramEngineUnauthorized(account: self.account).localization.currentlySuggestedLocalization(extractKeys: ["Login.ContinueWithLocalization"])))
+        if makePreview == nil {
+            self.suggestedLocalization.set(.single(nil)
+            |> then(TelegramEngineUnauthorized(account: self.account).localization.currentlySuggestedLocalization(extractKeys: ["Login.ContinueWithLocalization"])))
+        } else {
+            self.suggestedLocalization.set(.single(nil))
+        }
         let suggestedLocalization = self.suggestedLocalization
         
         let localizationSignal = SSignal(generator: { subscriber in
@@ -79,7 +83,16 @@ public final class AuthorizationSequenceSplashController: ViewController {
             return defaultPresentationStrings.Items_NOfM("\(page)", "\(count)").string
         }
 
-        self.startButton = SolidRoundedButtonNode(title: "Start Messaging", theme: SolidRoundedButtonTheme(theme: theme), glass: false, height: 50.0, cornerRadius: 50.0 * 0.5, isShimmering: true)
+        self.controller.welcomeImage = UIImage(bundleImageName: "Item List/Icons/DevGram")
+        let russian = Locale.preferredLanguages.first?.lowercased().hasPrefix("ru") == true
+        var title = "Start Messaging"
+        if makePreview != nil {
+            self.controller.welcomeDescription = russian
+                ? "Неофициальный клиент **Telegram**.\nТестовая сборка без входа."
+                : "An unofficial **Telegram** client.\nPreview build without sign-in."
+            title = russian ? "Посмотреть DevGram" : "Explore DevGram"
+        }
+        self.startButton = SolidRoundedButtonNode(title: title, theme: SolidRoundedButtonTheme(theme: theme), glass: false, height: 50.0, cornerRadius: 50.0 * 0.5, isShimmering: true)
         self.startButton.accessibilityIdentifier = "Auth.Welcome.StartButton"
 
         super.init(navigationBarPresentationData: nil)
@@ -90,17 +103,24 @@ public final class AuthorizationSequenceSplashController: ViewController {
         
         self.statusBar.statusBarStyle = theme.intro.statusBarStyle.style
         
-        self.controller.startMessaging = { [weak self] in
-            self?.activateLocalization("en")
-        }
-        self.controller.startMessagingInAlternativeLanguage = { [weak self] code in
-            if let code = code {
-                self?.activateLocalization(code)
+        if let makePreview {
+            self.startButton.pressed = { [weak self] in
+                guard let host = self?.view.window?.rootViewController, host.presentedViewController == nil else { return }
+                host.present(makePreview(russian), animated: true)
             }
-        }
-        
-        self.startButton.pressed = { [weak self] in
-            self?.activateLocalization("en")
+            self.controller.startMessaging = self.startButton.pressed
+        } else {
+            self.controller.startMessaging = { [weak self] in
+                self?.activateLocalization("en")
+            }
+            self.controller.startMessagingInAlternativeLanguage = { [weak self] code in
+                if let code = code {
+                    self?.activateLocalization(code)
+                }
+            }
+            self.startButton.pressed = { [weak self] in
+                self?.activateLocalization("en")
+            }
         }
         
         self.controller.createStartButton = { [weak self] width in

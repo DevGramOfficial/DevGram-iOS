@@ -151,6 +151,7 @@ typedef enum {
     
     UIView *_wrapperView;
     UIView *_startButton;
+    UIImageView *_welcomeLogo;
     
     bool _loadedView;
     
@@ -261,6 +262,8 @@ typedef enum {
 
 - (void)startTimer
 {
+    if (_glkView == nil || _glkView.alpha == 0.0)
+        return;
 #if TARGET_OS_MACCATALYST
     // Catalyst: the intro logo is static (no GL animation), so there is no render loop to drive.
     return;
@@ -282,8 +285,9 @@ typedef enum {
 }
 
 - (void)animateIn {
-    CGPoint logoTargetPosition = _glkView.center;
-    _glkView.center = CGPointMake(self.view.bounds.size.width / 2.0, self.view.bounds.size.height / 2.0);
+    UIView *logo = (UIView *)_welcomeLogo ?: _glkView;
+    CGPoint logoTargetPosition = logo.center;
+    logo.center = CGPointMake(self.view.bounds.size.width / 2.0, self.view.bounds.size.height / 2.0);
     
     RMIntroPageView *firstPage = (RMIntroPageView *)[_pageViews firstObject];
     CGPoint headerTargetPosition = firstPage.headerLabel.center;
@@ -298,24 +302,24 @@ typedef enum {
     CGPoint buttonTargetPosition = _startButton.center;
     _startButton.center = CGPointMake(buttonTargetPosition.x, buttonTargetPosition.y + 220.0);
     
-    _glkView.transform = CGAffineTransformMakeScale(0.66, 0.66);
+    logo.transform = CGAffineTransformMakeScale(0.66, 0.66);
         
     [UIView animateWithDuration:0.65 delay:0.15 usingSpringWithDamping:1.2f initialSpringVelocity:0.0 options:kNilOptions animations:^{
-        _glkView.center = logoTargetPosition;
+        logo.center = logoTargetPosition;
         firstPage.headerLabel.center = headerTargetPosition;
         firstPage.descriptionLabel.center = descriptionTargetPosition;
         _pageControl.center = pageControlTargetPosition;
         _startButton.center = buttonTargetPosition;
-        _glkView.transform = CGAffineTransformIdentity;
+        logo.transform = CGAffineTransformIdentity;
     } completion:nil];
     
-    _glkView.alpha = 0.0;
+    logo.alpha = 0.0;
     _pageScrollView.alpha = 0.0;
     _pageControl.alpha = 0.0;
     _startButton.alpha = 0.0;
     
     [UIView animateWithDuration:0.3 delay:0.15 options:kNilOptions animations:^{
-        _glkView.alpha = 1.0;
+        logo.alpha = 1.0;
         _pageScrollView.alpha = 1.0;
         _pageControl.alpha = 1.0;
         _startButton.alpha = 1.0;
@@ -324,6 +328,8 @@ typedef enum {
 
 - (void)loadGL
 {
+    if (_welcomeDescription.length != 0)
+        return;
 #if TARGET_OS_MACCATALYST
     // Catalyst: OpenGL ES / GLKit do not exist on Mac Catalyst. Instead of the animated GL intro, show the static
     // fallback: the sphere and paper-plane textures of the animation as plain image views, laid out exactly where the
@@ -359,7 +365,8 @@ typedef enum {
         planeView.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin | UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
         [_glkView addSubview:planeView];
 
-        [self.view addSubview:_glkView];
+        [self.view insertSubview:_glkView atIndex:0];
+        [self updateWelcomeLogo];
         _isOpenGLLoaded = true;
     }
 #else
@@ -393,7 +400,8 @@ typedef enum {
         _glkView.delegate = self;
         
         [self setupGL];
-        [self.view addSubview:_glkView];
+        [self.view insertSubview:_glkView atIndex:0];
+        [self updateWelcomeLogo];
         
         [self startTimer];
         _isOpenGLLoaded = true;
@@ -442,7 +450,19 @@ typedef enum {
     _loadedView = true;
     
     self.view.backgroundColor = _backgroundColor;
-    
+
+    if (_welcomeDescription.length != 0) {
+        _headlines = @[_headlines.firstObject];
+        _descriptions = @[_welcomeDescription];
+    }
+    if (_welcomeImage != nil) {
+        _welcomeLogo = [[UIImageView alloc] initWithImage:_welcomeImage];
+        _welcomeLogo.contentMode = UIViewContentModeScaleAspectFit;
+        _welcomeLogo.layer.cornerCurve = kCACornerCurveContinuous;
+        _welcomeLogo.clipsToBounds = YES;
+        [self.view addSubview:_welcomeLogo];
+    }
+
     [self loadGL];
     
     _wrapperView = [[UIScrollView alloc]initWithFrame:self.view.bounds];
@@ -456,6 +476,7 @@ typedef enum {
     [_pageScrollView setShowsHorizontalScrollIndicator:false];
     [_pageScrollView setShowsVerticalScrollIndicator:false];
     _pageScrollView.pagingEnabled = true;
+    _pageScrollView.scrollEnabled = _headlines.count > 1;
     _pageScrollView.contentSize = CGSizeMake(_headlines.count * self.view.bounds.size.width, self.view.bounds.size.height);
     _pageScrollView.delegate = self;
     [_wrapperView addSubview:_pageScrollView];
@@ -485,13 +506,19 @@ typedef enum {
     _pageControl = pageControl;
     _pageControl.autoresizingMask = UIViewAutoresizingFlexibleBottomMargin;
     _pageControl.userInteractionEnabled = false;
-    [_pageControl setNumberOfPages:6];
+    [_pageControl setNumberOfPages:_headlines.count];
+    _pageControl.hidesForSinglePage = true;
     _pageControl.pageIndicatorTintColor = _regularDotColor;
     _pageControl.currentPageIndicatorTintColor = _highlightedDotColor;
     [_wrapperView addSubview:_pageControl];
 }
 
 - (UIView *)createAnimationSnapshot {
+    if (_welcomeLogo.alpha > 0.5) {
+        UIView *snapshot = [_welcomeLogo snapshotViewAfterScreenUpdates:false];
+        snapshot.frame = _welcomeLogo.frame;
+        return snapshot;
+    }
 #if TARGET_OS_MACCATALYST
     // Catalyst: no GLKView snapshot; snapshot the static logo view instead.
     UIView *snapshotView = [_glkView snapshotViewAfterScreenUpdates:false];
@@ -660,6 +687,19 @@ typedef enum {
     
     _pageControl.frame = CGRectMake(0, pageControlY, self.view.bounds.size.width, 7);
     _glkView.frame = CGRectChangedOriginY(_glkView.frame, glViewY - statusBarHeight);
+
+    if (_welcomeLogo != nil) {
+        CGFloat top = self.view.safeAreaInsets.top + 16.0;
+        if (_welcomeDescription.length != 0) {
+            startButtonY = MAX(80.0, self.view.safeAreaInsets.bottom + 76.0);
+            CGFloat available = self.view.bounds.size.height - startButtonY - top;
+            pageY = top + MIN(available * 0.52, available - 158.0);
+        }
+        CGFloat side = MAX(0.0, MIN(MIN(186.0, self.view.bounds.size.width * 0.46), pageY - top - 4.0));
+        _welcomeLogo.bounds = CGRectMake(0, 0, side, side);
+        _welcomeLogo.center = CGPointMake(floor(self.view.bounds.size.width / 2.0), floor(pageY - side / 2.0 - 4.0));
+        _welcomeLogo.layer.cornerRadius = side * 0.225;
+    }
     
     CGFloat startButtonWidth = MIN(430.0 - 48.0, self.view.bounds.size.width - 48.0f);
     UIView *startButton = self.createStartButton(startButtonWidth);
@@ -782,8 +822,24 @@ static bool justEndDragging;
 
 NSInteger _current_page_end;
 
+// The simulator has no GL renderer. On a device, keep the original illustrations
+// for the rest of the tour, without rendering underneath the static first page.
+- (void)updateWelcomeLogo
+{
+    if (_welcomeLogo == nil) return;
+    CGFloat progress = _glkView == nil ? 0.0 : MIN(1.0, MAX(0.0, _pageScrollView.contentOffset.x / MAX(_pageScrollView.bounds.size.width, 1.0)));
+    _welcomeLogo.alpha = 1.0 - progress;
+    _glkView.alpha = progress;
+    if (progress > 0.0) {
+        [self startTimer];
+    } else {
+        [self stopTimer];
+    }
+}
+
 - (void)scrollViewDidScroll:(UIScrollView *)scrollView
 {
+    [self updateWelcomeLogo];
 #if !TARGET_OS_MACCATALYST // Catalyst: no GL animation to drive with the scroll offset
     CGFloat offset = (scrollView.contentOffset.x - _currentPage * scrollView.frame.size.width) / self.view.frame.size.width;
     

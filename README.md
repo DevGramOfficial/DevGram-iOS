@@ -16,7 +16,9 @@ Captured from the isolated settings target on an iPhone 18 Pro simulator, using 
 
 ## What works in the DevGram module
 
-Open **Settings → DevGram** in either settings layout. Labels follow the Telegram language, with Russian and English available.
+On the public test builds, tap **Explore DevGram** on the welcome screen. Open the Workshop, save a favorite or change the card colors without entering a phone number. This preview keeps its own preferences and hides the personal badge lookup. The button and preview use Russian or English according to the device language.
+
+On a build configured for Telegram sign-in, open **Settings → DevGram** in either settings layout. Labels follow the Telegram language, with Russian and English available.
 
 - Browse public profile and frame designs from the DevGram Workshop. Search by title or author and filter by scope and ranking.
 - Inspect previews and save favorites per account on the device. Try a design’s two banner colors or enter your own HEX colors. This changes the card in the DevGram settings section only.

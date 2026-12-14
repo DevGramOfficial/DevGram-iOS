@@ -66,7 +66,11 @@ struct DGHeader: View {
                     .overlay(Circle().strokeBorder(.white.opacity(0.35)))
                 VStack(alignment: .leading, spacing: 5) {
                     Text(account.name).font(.title2.bold()).lineLimit(2)
-                    Text(verbatim: "ID \(account.id)").font(.subheadline.monospacedDigit()).textSelection(.enabled)
+                    if account.isPreview {
+                        Text(account.label("Предпросмотр без входа", "Preview without sign-in")).font(.subheadline)
+                    } else {
+                        Text(verbatim: "ID \(account.id)").font(.subheadline.monospacedDigit()).textSelection(.enabled)
+                    }
                 }
                 Spacer(minLength: 0)
             }
@@ -118,10 +122,12 @@ struct DGHome: View {
                             Text("\(preferences.saved.count)").foregroundColor(.secondary)
                         }
                     }
-                    NavigationLink {
-                        DGBadgeScreen(account: account)
-                    } label: {
-                        row("checkmark.seal.fill", .teal, account.label("Мой значок", "My badge"))
+                    if !account.isPreview {
+                        NavigationLink {
+                            DGBadgeScreen(account: account)
+                        } label: {
+                            row("checkmark.seal.fill", .teal, account.label("Мой значок", "My badge"))
+                        }
                     }
                 }
                 Section {

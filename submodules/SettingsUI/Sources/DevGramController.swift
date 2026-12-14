@@ -5,6 +5,13 @@ import TelegramPresentationData
 import UIKit
 
 @MainActor
+public func makeDevGramPreview(russian: Bool) -> UIViewController {
+    let host = UIHostingController(rootView: DGHome(account: .preview(russian: russian)))
+    host.modalPresentationStyle = .formSheet
+    return host
+}
+
+@MainActor
 public func presentDevGramSettings(from controller: UIViewController, context: AccountContext, name: String?) {
     let presentation = context.sharedContext.currentPresentationData.with { $0 }
     let account = DGAccount(

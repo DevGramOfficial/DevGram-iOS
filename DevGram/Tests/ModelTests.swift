@@ -43,6 +43,13 @@ struct ModelTests {
         try await verifyRetries()
         let account = DGAccount(id: 101, name: "Alex", russian: false)
         let other = DGAccount(id: 202, name: "Sam", russian: true)
+        let demo = DGAccount.preview(russian: true)
+        precondition(demo.isPreview && !account.isPreview && !other.isPreview)
+        precondition(demo.label("Тест", "Test") == "Тест")
+        for field in ["palette", "saved"] {
+            precondition(demo.key(field) != account.key(field))
+            precondition(demo.key(field) == DGAccount.preview(russian: false).key(field))
+        }
         precondition(account.key("palette") != other.key("palette"))
         precondition(DGPalette.parse("FFa001") == 0xffa001)
         precondition(DGPalette.parse("#000001") == 1)

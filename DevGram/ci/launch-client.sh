@@ -14,8 +14,9 @@ print(next((d for d in devices if d["name"]=="iPhone 18 Pro"), devices[0])["udid
 echo "Booting $device"
 xcrun simctl bootstatus "$device" -b
 xcrun simctl install "$device" "$app"
-# A fresh install should reach the unauthenticated welcome screen without a crash,
-# clipped buttons or repeated launches. No credentials or user interaction are needed.
+# Expect the DevGram icon to move up from center as the title, two lines of copy
+# and Explore button settle within a second. No clipped text, extra dots, blank
+# logo, second launch or phone input on the credential-free build.
 xcrun simctl io "$device" recordVideo --codec=h264 --force "$out/launch.mp4" > "$out/launch.log" 2>&1 &
 rec=$!
 stop_recording() {

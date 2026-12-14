@@ -45,6 +45,7 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
     private let apiHash: String
     public var presentationData: PresentationData
     private let openUrl: (String) -> Void
+    private let makePreview: (@MainActor (Bool) -> UIViewController)?
     private let authorizationCompleted: () -> Void
     
     private var stateDisposable: Disposable?
@@ -65,7 +66,7 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
     
     private var inAppPurchaseManager: InAppPurchaseManager!
     
-    public init(sharedContext: SharedAccountContext, account: UnauthorizedAccount, otherAccountPhoneNumbers: ((String, AccountRecordId, Bool)?, [(String, AccountRecordId, Bool)]), presentationData: PresentationData, openUrl: @escaping (String) -> Void, apiId: Int32, apiHash: String, authorizationCompleted: @escaping () -> Void) {
+    public init(sharedContext: SharedAccountContext, account: UnauthorizedAccount, otherAccountPhoneNumbers: ((String, AccountRecordId, Bool)?, [(String, AccountRecordId, Bool)]), presentationData: PresentationData, openUrl: @escaping (String) -> Void, apiId: Int32, apiHash: String, makePreview: (@MainActor (Bool) -> UIViewController)? = nil, authorizationCompleted: @escaping () -> Void) {
         self.sharedContext = sharedContext
         self.account = account
         self.otherAccountPhoneNumbers = otherAccountPhoneNumbers
@@ -73,6 +74,7 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
         self.apiHash = apiHash
         self.presentationData = presentationData
         self.openUrl = openUrl
+        self.makePreview = makePreview
         self.authorizationCompleted = authorizationCompleted
         
         let navigationStatusBar: NavigationStatusBarStyle
@@ -142,7 +144,7 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
         if let currentController = currentController {
             controller = currentController
         } else {
-            controller = AuthorizationSequenceSplashController(accountManager: self.sharedContext.accountManager, account: self.account, theme: self.presentationData.theme)
+            controller = AuthorizationSequenceSplashController(accountManager: self.sharedContext.accountManager, account: self.account, theme: self.presentationData.theme, makePreview: self.makePreview)
             controller.nextPressed = { [weak self] strings in
                 if let strongSelf = self {
                     if let strings = strings {

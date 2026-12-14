@@ -20,8 +20,15 @@ struct DevGramPreview: App {
         precondition(restored.palette == DGPalette.presets[2] && restored.saved.first?.id == sample.id)
         let separate = DGPreferences(account: other, defaults: defaults)
         precondition(separate.palette == DGPalette.presets[0] && separate.saved.isEmpty)
+        let demo = DGPreferences(account: .preview(russian: true), defaults: defaults)
+        precondition(demo.palette == DGPalette.presets[0] && demo.saved.isEmpty)
+        demo.apply(DGPalette.presets[1])
+        demo.toggle(sample)
+        let reopened = DGPreferences(account: .preview(russian: false), defaults: defaults)
+        precondition(reopened.palette == DGPalette.presets[1] && reopened.saved.count == 1)
         restored.toggle(sample)
         precondition(DGPreferences(account: account, defaults: defaults).saved.isEmpty)
+        precondition(DGPreferences(account: account, defaults: defaults).palette == DGPalette.presets[2])
     }
 
     var body: some Scene {
