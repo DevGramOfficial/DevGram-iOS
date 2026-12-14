@@ -35,11 +35,15 @@ final class DGPreferences: ObservableObject {
 }
 
 extension DGPalette {
+    private static func color(_ rgb: Int) -> Color {
+        let red = Double((rgb >> 16) & 0xff) / 255.0
+        let green = Double((rgb >> 8) & 0xff) / 255.0
+        let blue = Double(rgb & 0xff) / 255.0
+        return Color(red: red, green: green, blue: blue)
+    }
+
     var gradient: LinearGradient {
-        let colors = [start, end].map { rgb in
-            Color(red: Double(rgb >> 16 & 255) / 255, green: Double(rgb >> 8 & 255) / 255, blue: Double(rgb & 255) / 255)
-        }
-        return LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
+        LinearGradient(colors: [Self.color(start), Self.color(end)], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 }
 
