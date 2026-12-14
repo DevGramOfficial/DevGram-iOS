@@ -37,20 +37,34 @@ if [[ "$platform" == IOS ]]; then
     printf 'build --override_module=rules_apple="%s"\n' "$stage/rules_apple" >> .bazelrc
     echo 'build --features=disable_legacy_signing' >> .bazelrc
 fi
+configuration="${DEVGRAM_CONFIGURATION:-DevGram/ci/simulator.json}"
 python3 -u build-system/Make/Make.py build \
-  --configurationPath="${DEVGRAM_CONFIGURATION:-DevGram/ci/simulator.json}" \
+  --configurationPath="$configuration" \
   --xcodeManagedCodesigning --configuration="$config" \
   --buildNumber="${GITHUB_RUN_NUMBER:-1}"
 mkdir -p build/devgram
 ipa=bazel-bin/Telegram/Telegram.ipa
 ditto -x -k "$ipa" "$stage"
 app="$stage/Payload/Telegram.app"
-test "$(plutil -extract CFBundleDisplayName raw "$app/Info.plist")" = DevGram
-test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = org.devgram.messenger
+python3 - "$app/Info.plist" "$configuration" "$platform" <<'PY'
+import json, plistlib, sys
+from pathlib import Path
+
+info = plistlib.loads(Path(sys.argv[1]).read_bytes())
+scheme = json.loads(Path(sys.argv[2]).read_text())["app_specific_url_scheme"]
+platform = "iPhoneOS" if sys.argv[3] == "IOS" else "iPhoneSimulator"
+if info.get("CFBundleDisplayName") != "DevGram" or info.get("CFBundleIdentifier") != "org.devgram.messenger":
+    raise SystemExit("Incorrect DevGram app identity")
+if platform not in info.get("CFBundleSupportedPlatforms", []):
+    raise SystemExit("Incorrect platform for " + platform)
+schemes = {s for entry in info.get("CFBundleURLTypes", []) for s in entry["CFBundleURLSchemes"]}
+if not {scheme, "tg"}.issubset(schemes):
+    raise SystemExit("Missing app or Telegram URL scheme")
+print("Verified DevGram", info["CFBundleShortVersionString"], platform, sorted(schemes))
+PY
 xcrun lipo "$app/Telegram" -verify_arch arm64
 xcrun vtool -show-build "$app/Telegram" | grep -Ei "platform[[:space:]]+$platform[[:space:]]*$"
 if [[ "$platform" == IOS ]]; then
-    test "$(plutil -extract CFBundleSupportedPlatforms.0 raw "$app/Info.plist")" = iPhoneOS
     test ! -e "$app/embedded.mobileprovision"
     output=build/devgram/DevGram-unsigned-arm64.ipa
     cp "$ipa" "$output"
