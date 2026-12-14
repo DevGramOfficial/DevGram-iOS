@@ -4,15 +4,25 @@ DevGram is an unofficial Telegram client for iPhone and iPad. This development t
 
 [Build DevGram](https://github.com/DevGramOfficial/DevGram-iOS/actions/workflows/build.yml) · [Settings tests and previews](https://github.com/DevGramOfficial/DevGram-iOS/actions/workflows/preview.yml)
 
-## Settings preview
+<details>
+<summary>Как попробовать DevGram на русском</summary>
+
+В тестовой сборке нажмите **«Посмотреть DevGram»**. Можно открыть мастерскую, добавить работу в избранное и подобрать цвета карточки. Изменения хранятся на устройстве. После входа в настроенной сборке эти функции доступны в **Настройки → DevGram**.
+
+Публичный архив для iPhone и iPad требует подписи Apple. Вход в Telegram в нём недоступен. Архив для симулятора запускается на Mac с Apple Silicon.
+
+</details>
+
+## Welcome and settings
 
 <p>
-  <img src="DevGram/Tests/Previews/light.png" width="30%" alt="DevGram settings in light appearance">
-  <img src="DevGram/Tests/Previews/dark.png" width="30%" alt="DevGram settings in dark appearance">
-  <img src="DevGram/Tests/Previews/editor.png" width="30%" alt="The card gradient editor">
+  <img src="DevGram/Tests/Previews/welcome.png" width="23%" alt="DevGram welcome screen with the Explore DevGram button">
+  <img src="DevGram/Tests/Previews/light.png" width="23%" alt="DevGram settings in light appearance">
+  <img src="DevGram/Tests/Previews/dark.png" width="23%" alt="DevGram settings in dark appearance">
+  <img src="DevGram/Tests/Previews/editor.png" width="23%" alt="The card gradient editor">
 </p>
 
-Captured from the isolated settings target on an iPhone 18 Pro simulator, using a fictional account.
+The first screenshot shows the full client on a clean iPhone simulator. The remaining screenshots show the isolated settings target with a fictional account.
 
 ## What works in the DevGram module
 
