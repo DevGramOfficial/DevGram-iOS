@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 out="$PWD/build/preview"
 app="$out/DevGramPreview.app"
+if [[ "${1:-all}" != record ]]; then
 mkdir -p "$app"
 sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
 xcrun --sdk iphonesimulator swiftc -sdk "$sdk" -target arm64-apple-ios15.0-simulator -swift-version 5 \
@@ -20,12 +21,16 @@ with (Path(sys.argv[1])/"Info.plist").open("wb") as file:
 PY
 codesign --force --sign - "$app"
 ditto -c -k --keepParent "$app" "$out/DevGramPreview.zip"
+fi
+if [[ "${1:-all}" == compile ]]; then exit 0; fi
+test -x "$app/DevGramPreview"
 xcrun simctl list runtimes
 device=$(xcrun simctl list devices available -j | python3 -c '
 import json,sys
 devices=[d for k,v in json.load(sys.stdin)["devices"].items() if ".iOS-" in k for d in v if d["name"].startswith("iPhone")]
 if not devices: sys.exit("No iOS simulator runtime")
 print(next((d for d in devices if d["name"]=="iPhone 18 Pro"), devices[0])["udid"])')
+echo "Booting $device"
 xcrun simctl bootstatus "$device" -b
 xcrun simctl install "$device" "$app"
 # Expect a single launch zoom settling within a second. Header, list and toolbar should
@@ -33,15 +38,21 @@ xcrun simctl install "$device" "$app"
 record() {
   local mode="$1" key="$2"
   shift 2
+  echo "Recording $key"
   xcrun simctl ui "$device" appearance "$mode"
   xcrun simctl io "$device" recordVideo --codec=h264 --force "$out/$key.mp4" > "$out/$key.log" 2>&1 &
   local rec=$!
-  for ((i=0;i<100;i++)); do
+  for ((i=0;i<300;i++)); do
     if grep -q 'Recording started' "$out/$key.log"; then break; fi
     sleep 0.1
   done
+  if ! grep -q 'Recording started' "$out/$key.log"; then
+    cat "$out/$key.log"
+    kill -INT "$rec" 2>/dev/null || true
+    exit 1
+  fi
   xcrun simctl launch "$device" org.devgram.preview "$@"
-  sleep 4
+  if [[ "$key" == workshop ]]; then sleep 12; else sleep 4; fi
   xcrun simctl io "$device" screenshot "$out/$key.png"
   kill -INT "$rec"
   wait "$rec" || test -s "$out/$key.mp4"
@@ -51,3 +62,6 @@ record() {
 record light light
 record dark dark
 record dark editor --editor
+# The public Workshop should retain its search and filters while loading. Check that
+# titles, authors, preview artwork and counters stay inside their rows after loading.
+record light workshop --workshop

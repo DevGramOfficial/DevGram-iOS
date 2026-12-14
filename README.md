@@ -4,6 +4,16 @@ DevGram is an unofficial Telegram client for iPhone and iPad. This development t
 
 [Full simulator build](https://github.com/DevGramOfficial/DevGram-iOS/actions/workflows/build.yml) · [Settings tests and previews](https://github.com/DevGramOfficial/DevGram-iOS/actions/workflows/preview.yml)
 
+## Settings preview
+
+<p>
+  <img src="DevGram/Tests/Previews/light.png" width="30%" alt="DevGram settings in light appearance">
+  <img src="DevGram/Tests/Previews/dark.png" width="30%" alt="DevGram settings in dark appearance">
+  <img src="DevGram/Tests/Previews/editor.png" width="30%" alt="The card gradient editor">
+</p>
+
+Captured from the isolated settings target on an iPhone 18 Pro simulator, using a fictional account.
+
 ## What works in the DevGram module
 
 Open **Settings → DevGram** in either settings layout. Labels follow the Telegram language, with Russian and English available.

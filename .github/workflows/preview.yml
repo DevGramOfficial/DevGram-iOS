@@ -5,8 +5,8 @@ on:
       runner:
         type: choice
         description: Apple Silicon test environment
-        default: macos-26
-        options: [macos-26, xcode-27]
+        default: xcode-27
+        options: [xcode-27, macos-26, macos-15]
   push:
     branches: [main]
     paths:
@@ -20,8 +20,8 @@ permissions:
   contents: read
 jobs:
   preview:
-    runs-on: ${{ inputs.runner || 'macos-26' }}
-    timeout-minutes: 18
+    runs-on: ${{ inputs.runner || 'xcode-27' }}
+    timeout-minutes: 26
     steps:
       - uses: actions/checkout@v4
         with:
@@ -45,8 +45,18 @@ jobs:
             submodules/TelegramUI/Components/Settings/SettingsModel/Sources/SettingsRows.swift \
             DevGram/Tests/ModelTests.swift -o "$RUNNER_TEMP/model-tests"
           "$RUNNER_TEMP/model-tests"
-      - name: Compile and run settings on iPhone simulator
-        run: DevGram/ci/preview.sh
+      - name: Compile DevGram settings and camera format selection
+        timeout-minutes: 10
+        run: DevGram/ci/preview.sh compile
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DevGram-Settings-Simulator
+          path: build/preview/DevGramPreview.zip
+          retention-days: 3
+          if-no-files-found: error
+      - name: Launch and record iPhone simulator
+        timeout-minutes: 12
+        run: DevGram/ci/preview.sh record
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -54,6 +64,5 @@ jobs:
           path: |
             build/preview/*.png
             build/preview/*.mp4
-            build/preview/*.zip
             build/preview/*.log
           retention-days: 3
