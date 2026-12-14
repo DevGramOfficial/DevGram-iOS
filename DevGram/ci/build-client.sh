@@ -33,7 +33,7 @@ if [[ "$platform" == IOS ]]; then
     # deferred. Use a disposable module override, leaving the checkout untouched.
     mkdir "$stage/rules_apple"
     git -C build-system/bazel-rules/rules_apple archive HEAD | tar -xf - -C "$stage/rules_apple"
-    patch -s -d "$stage/rules_apple" -p1 < DevGram/ci/deferred-signing.patch
+    (cd "$stage/rules_apple" && git apply -) < DevGram/ci/deferred-signing.patch
     printf 'build --override_module=rules_apple="%s"\n' "$stage/rules_apple" >> .bazelrc
     echo 'build --features=disable_legacy_signing' >> .bazelrc
 fi
