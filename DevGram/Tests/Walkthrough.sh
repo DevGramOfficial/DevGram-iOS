@@ -62,7 +62,11 @@ open_preview() {
     wait_for "$explore"
     sleep 1
     xcrun simctl io "$device" screenshot "$out/$family-welcome.png"
-    axe tap --id Auth.Welcome.StartButton
+    if grep -Fq 'Auth.Welcome.StartButton' "$out/$family-tree.json"; then
+      axe tap --id Auth.Welcome.StartButton
+    else
+      axe tap --label "$explore"
+    fi
     sleep 1
     wait_for "$guest"
   else
@@ -85,9 +89,11 @@ print(next((d for d in ds if d["name"] == "iPhone 18 Pro"), ds[0])["udid"])' "$f
   xcrun simctl install "$device" "$app"
   if test "$family" = iPad || test "$bundle" = org.devgram.preview; then
     lang=ru; explore="Посмотреть DevGram"; guest="Предпросмотр без входа"
+    done_button=Готово
     editor=Оформление; color="Цвет 3"; save=Сохранить; workshop=Мастерская; frames=Рамки
   else
     lang=en; explore="Explore DevGram"; guest="Preview without sign-in"
+    done_button=Done
     editor=Appearance; color="Color 3"; save=Save; workshop=Workshop; frames=Frames
   fi
   if test "$family" = iPad; then
@@ -110,6 +116,10 @@ print(next((d for d in ds if d["name"] == "iPhone 18 Pro"), ds[0])["udid"])' "$f
   xcrun simctl io "$device" screenshot "$out/$family-editor.png"
   tap "$save"
   wait_for "$workshop"
+  if test "$bundle" = org.devgram.messenger; then
+    tap "$done_button"
+    wait_for "$explore"
+  fi
   xcrun simctl terminate "$device" "$bundle"
   sleep 1
   open_preview

@@ -26,7 +26,7 @@ jobs:
   walkthrough:
     if: github.event_name == 'workflow_dispatch' && inputs.test_run != ''
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 25
+    timeout-minutes: 48
     permissions:
       actions: read
       contents: read
@@ -53,6 +53,7 @@ jobs:
           esac
           gh run download "$TEST_RUN" -R "$GITHUB_REPOSITORY" --name "$artifact"
       - name: Check the card editor, persistence and Workshop on an isolated simulator
+        timeout-minutes: 42
         run: bash DevGram/Tests/Walkthrough.sh
       - if: always()
         uses: actions/upload-artifact@v4

@@ -54,6 +54,8 @@ Both public targets omit extensions and use the same test configuration. The dev
 
 The settings workflow compiles the model tests and a small simulator host using the same UI sources as the client. This lets you inspect light and dark appearance and the editor without signing in. The preview artifact runs independently of the full Telegram build.
 
+To check an existing simulator build, use **DevGram settings checks → Run workflow** and enter its completed `main` run ID in `test_run`. The check opens the editor on an iPhone and iPad simulator, saves a palette, relaunches the app, verifies both HEX values and opens the Workshop. Screenshots and recordings are available in the walkthrough artifact. The full client check also exercises the public welcome button and dismissal of the settings sheet.
+
 ```sh
 swiftc -parse-as-library -swift-version 5 \
   submodules/SettingsUI/Sources/DevGram/DGModel.swift \
