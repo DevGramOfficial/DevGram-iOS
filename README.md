@@ -1,3 +1,58 @@
+# DevGram for iOS
+
+DevGram is an unofficial Telegram client for iPhone and iPad. This development tree starts with [Telegram iOS 13.5 at 4334a025](https://github.com/TelegramMessenger/Telegram-iOS/tree/4334a025cfdfcbf10ed5d98d5f07914797e7c19f). It tracks the upstream submodule revisions. The import omits upstream deployment workflows and sample signing identities.
+
+[Full simulator build](https://github.com/DevGramOfficial/DevGram-iOS/actions/workflows/build.yml) · [Settings tests and previews](https://github.com/DevGramOfficial/DevGram-iOS/actions/workflows/preview.yml)
+
+## What works in the DevGram module
+
+Open **Settings → DevGram** in either settings layout. Labels follow the Telegram language, with Russian and English available.
+
+- Browse public profile and frame designs from the DevGram Workshop. Search by title or author and filter by scope and ranking.
+- Inspect previews and save favorites per account on the device. Try a design’s two banner colors or enter your own HEX colors. This changes the card in the DevGram settings section only.
+- Check your badge against the public DevGram list. The comparison uses the current Telegram ID locally.
+
+The module reads the public API when you open the relevant screens. It does not publish profile changes, upload files, transfer badges or sync favorites. The preview target uses a fictional account and needs no Telegram session.
+
+## Video messages
+
+On iOS 17 and later, single front-camera recordings can prefer a format compatible with [system gesture reactions](https://developer.apple.com/documentation/avfoundation/avcapturedevice/reactioneffectgesturesenabled) when they are enabled in Control Center. This preserves the resolution and frame rate selected for recording. Dual-camera recording uses the original format selection. Verifying the recorded effects requires a supported physical device.
+
+## Build on Apple Silicon
+
+Use the Xcode version pinned in [versions.json](versions.json). The simulator target supports iOS 15 and later.
+
+```sh
+git clone --recursive -j6 https://github.com/DevGramOfficial/DevGram-iOS.git
+cd DevGram-iOS
+DevGram/ci/build-simulator.sh
+```
+
+A successful build writes `build/devgram/DevGram-simulator-arm64.zip`. Unzip it and install the enclosed app on a booted Apple Silicon simulator with `xcrun simctl install booted Telegram.app`. GitHub Actions uses the same script. It checks the bundle name, identifier and target platform before uploading the zip.
+
+**Telegram sign-in is unavailable with the public test configuration.** For local testing, copy [simulator.json](DevGram/ci/simulator.json) outside this checkout, supply [your own Telegram application credentials](https://core.telegram.org/api/obtaining_api_id), then pass the path using `DEVGRAM_CONFIGURATION`. Keep the DevGram simulator bundle identifier. Do not publish that file or binaries containing private credentials.
+
+The simulator workflow disables extensions and device provisioning. An iPhone build requires Apple signing and provisioning for the chosen bundle identifiers. No signed iPhone release is provided by this workflow.
+
+## Run the checks separately
+
+The settings workflow compiles the model tests and a small simulator host using the same UI sources as the client. This lets you inspect light and dark appearance and the editor without signing in. The preview artifact runs independently of the full Telegram build.
+
+```sh
+swiftc -parse-as-library -swift-version 5 \
+  submodules/SettingsUI/Sources/DevGram/DGModel.swift \
+  submodules/TelegramUI/Components/Settings/SettingsModel/Sources/SettingsRows.swift \
+  DevGram/Tests/ModelTests.swift -o /tmp/devgram-model-tests
+/tmp/devgram-model-tests
+```
+
+Append `--live` to check the public workshop and its preview images. The default tests run offline.
+
+---
+
+<details>
+<summary>Original build instructions from Telegram iOS</summary>
+
 # Telegram iOS Source Code Compilation Guide
 
 We welcome all developers to use our API and source code to create applications on our platform.
@@ -114,3 +169,5 @@ Each release is built using a specific Xcode version (see `versions.json`). The 
 ```
 python3 build-system/Make/Make.py --overrideXcodeVersion build ... # Don't check the version of Xcode
 ```
+
+</details>

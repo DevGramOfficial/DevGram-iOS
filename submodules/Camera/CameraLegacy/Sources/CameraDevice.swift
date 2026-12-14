@@ -66,7 +66,7 @@ final class CameraDevice {
     
     private(set) var photoDimensions: CMVideoDimensions?
     
-    func configureDeviceFormat(maxDimensions: CMVideoDimensions, maxFramerate: Double, captureMode: CameraCaptureMode? = nil) {
+    func configureDeviceFormat(maxDimensions: CMVideoDimensions, maxFramerate: Double, captureMode: CameraCaptureMode? = nil, singleRoundVideo: Bool = false) {
         guard let device = self.videoDevice else {
             return
         }
@@ -84,7 +84,10 @@ final class CameraDevice {
             
             let rule = cameraFormatRule(captureMode: captureMode, legacyMaxDimensions: CameraFormatDescriptor.Dimensions(width: maxDimensions.width, height: maxDimensions.height))
             if let bestDescriptor = cameraPreferredFormat(formats: descriptors, rule: rule, maxFramerate: maxFramerate) {
-                let bestFormat = formats[bestDescriptor.index]
+                let selected = formats[bestDescriptor.index]
+                let bestFormat = singleRoundVideo
+                    ? devGramRoundVideoFormat(selected, on: device, candidates: formats, framesPerSecond: maxFramerate)
+                    : selected
                 device.activeFormat = bestFormat
                 
                 if case .photo = rule, let photoDimensions = cameraPreferredPhotoDimensions(for: bestDescriptor) {

@@ -89,3 +89,10 @@ build/accessibility/
 
 # The Lean sync core's SwiftPM copy of its generated sources (submodules/TelegramCore/SyncCore/generate-swiftpm.sh).
 submodules/TelegramCore/Sources/State/Core/SwiftPMGenerated/
+
+# Local DevGram configurations and signing material
+/DevGram/ci/*.local.json
+/DevGram/private/
+*.p12
+*.mobileprovision
+*.p8

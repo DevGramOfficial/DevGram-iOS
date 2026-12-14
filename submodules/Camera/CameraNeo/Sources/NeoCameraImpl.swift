@@ -112,7 +112,8 @@ func roundVideoCaptureFormat(
     ) else {
         return nil
     }
-    return formats[index]
+    if requiresMultiCam { return formats[index] }
+    return devGramRoundVideoFormat(formats[index], on: device, candidates: formats, framesPerSecond: roundVideoCaptureFrameRate)
 }
 
 private func supportsDualCameraCapture(forRoundVideo: Bool, mode: NeoCameraImpl.RoundVideoMode) -> Bool {

@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths-ignore:
       - '**.md'
+      - '.gitignore'
       - '.github/workflows/preview.yml'
       - 'DevGram/Tests/**'
       - 'DevGram/ci/preview.sh'
@@ -31,7 +32,14 @@ jobs:
           df -h .
       - name: Checkout pinned submodules
         run: |
-          git submodule update --init --recursive --jobs 6 --depth 1
+          # Only the host ASR tests use the multi-gigabyte language models.
+          asr=third-party/tinyasr/tinyasr
+          revision=$(git rev-parse "HEAD:$asr")
+          git clone --no-checkout --depth 1 --filter=blob:none "$(git config -f .gitmodules submodule.$asr.url)" "$asr"
+          git -C "$asr" sparse-checkout set --cone src include
+          git -C "$asr" fetch --depth 1 origin "$revision"
+          git -C "$asr" checkout --detach "$revision"
+          git submodule update --init --recursive --jobs 6 --depth 1 --filter=blob:none
           git submodule status
           df -h .
       - name: Build DevGram for iOS Simulator

@@ -7,7 +7,7 @@ mkdir -p "$app"
 sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
 xcrun --sdk iphonesimulator swiftc -sdk "$sdk" -target arm64-apple-ios15.0-simulator -swift-version 5 \
   -warnings-as-errors -parse-as-library submodules/SettingsUI/Sources/DevGram/*.swift \
-  DevGram/Tests/SimulatorHost.swift -o "$app/DevGramPreview"
+  submodules/Camera/Sources/DevGramRoundVideo.swift DevGram/Tests/SimulatorHost.swift -o "$app/DevGramPreview"
 python3 - "$app" <<'PY'
 import plistlib,sys
 from pathlib import Path
