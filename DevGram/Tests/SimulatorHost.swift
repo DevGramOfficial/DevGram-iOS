@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 // The simulator check exercises the same SwiftUI views as SettingsUI without a Telegram session.
@@ -25,7 +26,9 @@ struct DevGramPreview: App {
 
     var body: some Scene {
         WindowGroup {
-            if CommandLine.arguments.contains("--editor") {
+            if CommandLine.arguments.contains("--close-workshop") {
+                CloseWorkshopCheck(account: account)
+            } else if CommandLine.arguments.contains("--editor") {
                 NavigationView {
                     DGEditor(preferences: DGPreferences(account: account))
                 }.navigationViewStyle(.stack)
@@ -40,8 +43,34 @@ struct DevGramPreview: App {
     }
 }
 
+// Drop the real Workshop view while the test protocol is still awaiting a reply.
+private struct CloseWorkshopCheck: View {
+    let account: DGAccount
+    @State private var visible = true
+
+    var body: some View {
+        Group {
+            if visible {
+                NavigationView {
+                    DGWorkshop(preferences: DGPreferences(account: account))
+                }.navigationViewStyle(.stack)
+            } else {
+                DGHome(account: account)
+            }
+        }.onReceive(NotificationCenter.default.publisher(for: WorkshopFixture.requestStarted)) { _ in
+            visible = false
+        }
+    }
+}
+
 // Offline data is confined to the simulator test app. Network runs use the normal public endpoint.
 final class WorkshopFixture: URLProtocol {
+    static let requestStarted = Notification.Name("DevGramWorkshopRequestStarted")
+
+    private static func evidence(_ event: String) -> URL {
+        URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Documents/qa-" + event)
+    }
+
     override class func canInit(with request: URLRequest) -> Bool {
         request.url?.host == "api.devgram.space"
     }
@@ -54,6 +83,13 @@ final class WorkshopFixture: URLProtocol {
         let type: String
         let marker: String
         if url.lastPathComponent == "workshop.json" {
+            if CommandLine.arguments.contains("--close-workshop") {
+                try? Data().write(to: Self.evidence("pending"))
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                    NotificationCenter.default.post(name: WorkshopFixture.requestStarted, object: nil)
+                }
+                return
+            }
             let titles = ["Ночное небо", "Тихий океан", "Северное сияние", "Вечерний город"]
             let works: [[String: Any]] = titles.enumerated().map { i, title in
                 let digest = String(repeating: String(i + 1), count: 64)
@@ -65,6 +101,12 @@ final class WorkshopFixture: URLProtocol {
             marker = "page"
         } else if url.path.contains("/textures/") {
             let digit = String(url.lastPathComponent.prefix(1))
+            let timeout = Self.evidence("timeout")
+            if digit == "2" && !FileManager.default.fileExists(atPath: timeout.path) {
+                try? Data().write(to: timeout)
+                client.urlProtocol(self, didFailWithError: URLError(.timedOut))
+                return
+            }
             guard let image = Bundle.main.url(forResource: "preview" + digit, withExtension: "png"),
                   let content = try? Data(contentsOf: image) else {
                 client.urlProtocol(self, didFailWithError: URLError(.fileDoesNotExist))
@@ -82,9 +124,12 @@ final class WorkshopFixture: URLProtocol {
         client.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client.urlProtocol(self, didLoad: bytes)
         client.urlProtocolDidFinishLoading(self)
-        let path = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Documents/qa-" + marker)
-        try? Data().write(to: path)
+        try? Data().write(to: Self.evidence(marker))
     }
 
-    override func stopLoading() {}
+    override func stopLoading() {
+        if CommandLine.arguments.contains("--close-workshop") {
+            try? Data().write(to: Self.evidence("cancelled"))
+        }
+    }
 }

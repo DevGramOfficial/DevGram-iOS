@@ -2,7 +2,45 @@ import Foundation
 
 @main
 struct ModelTests {
+    private static func verifyRetries() async throws {
+        var attempts = 0
+        let value: Int = try await DGAPI.readWithRetry {
+            attempts += 1
+            if attempts == 1 { throw URLError(.timedOut) }
+            return 42
+        }
+        precondition(attempts == 2 && value == 42)
+        for error in [URLError.Code.networkConnectionLost, .cancelled, .badURL,
+                      .notConnectedToInternet, .badServerResponse, .dataLengthExceedsMaximum] {
+            attempts = 0
+            do {
+                try await DGAPI.readWithRetry {
+                    attempts += 1
+                    throw URLError(error)
+                }
+                preconditionFailure("An exhausted or permanent error must propagate")
+            } catch let failure as URLError {
+                precondition(failure.code == error)
+                precondition(attempts == (error == .networkConnectionLost ? 2 : 1))
+            }
+        }
+        try await Task {
+            var requests = 0
+            do {
+                try await DGAPI.readWithRetry {
+                    requests += 1
+                    withUnsafeCurrentTask { $0?.cancel() }
+                    throw URLError(.timedOut)
+                }
+                preconditionFailure("The cancelled request must stop")
+            } catch is CancellationError {
+                precondition(requests == 1)
+            }
+        }.value
+    }
+
     static func main() async throws {
+        try await verifyRetries()
         let account = DGAccount(id: 101, name: "Alex", russian: false)
         let other = DGAccount(id: 202, name: "Sam", russian: true)
         precondition(account.key("palette") != other.key("palette"))

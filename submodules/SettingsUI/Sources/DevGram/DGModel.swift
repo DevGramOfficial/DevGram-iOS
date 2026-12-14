@@ -125,7 +125,7 @@ enum DGAPI {
             config.protocolClasses = [WorkshopFixture.self]
         }
         #endif
-        config.timeoutIntervalForRequest = 12
+        config.timeoutIntervalForRequest = 18
         config.timeoutIntervalForResource = 25
         config.httpMaximumConnectionsPerHost = 3
         config.httpShouldSetCookies = false
@@ -133,8 +133,29 @@ enum DGAPI {
         return URLSession(configuration: config)
     }()
 
+    // At most one extra GET. Dismissing a screen cancels both the transfer and the delay.
+    static func readWithRetry<T>(_ request: () async throws -> T) async throws -> T {
+        try Task.checkCancellation()
+        do {
+            return try await request()
+        } catch let error as URLError {
+            switch error.code {
+            case .timedOut, .networkConnectionLost, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed:
+                try await Task.sleep(nanoseconds: 650_000_000)
+                try Task.checkCancellation()
+                return try await request()
+            default:
+                throw error
+            }
+        }
+    }
+
     static func data(_ url: URL, maxBytes: Int = 4 * 1024 * 1024) async throws -> Data {
         guard url.scheme == "https", url.host == origin.host else { throw URLError(.badURL) }
+        return try await readWithRetry { try await receive(url, maxBytes: maxBytes) }
+    }
+
+    private static func receive(_ url: URL, maxBytes: Int) async throws -> Data {
         #if canImport(FoundationNetworking)
         let (body, response) = try await session.data(from: url)
         guard body.count <= maxBytes else { throw URLError(.dataLengthExceedsMaximum) }
@@ -159,6 +180,10 @@ enum DGAPI {
     static func preview(_ url: URL) async throws -> Data {
         guard url.scheme == "https", url.host == origin.host,
               url.path.hasPrefix("/badges/studio/textures/") else { throw URLError(.badURL) }
+        return try await readWithRetry { try await downloadPreview(url) }
+    }
+
+    private static func downloadPreview(_ url: URL) async throws -> Data {
         let (file, response) = try await session.download(from: url)
         defer { try? FileManager.default.removeItem(at: file) }
         guard let http = response as? HTTPURLResponse, http.statusCode == 200,

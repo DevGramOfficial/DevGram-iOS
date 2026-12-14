@@ -38,6 +38,8 @@ print(next((d for d in devices if d["name"]=="iPhone 18 Pro"), devices[0])["udid
 echo "Booting $device"
 xcrun simctl bootstatus "$device" -b
 xcrun simctl install "$device" "$app"
+evidence="$(xcrun simctl get_app_container "$device" org.devgram.preview data)/Documents"
+rm -f "$evidence"/qa-{pending,cancelled,page,timeout,image-1,image-2,image-3,image-4}
 # Expect a single launch zoom settling within a second. Header, list and toolbar should
 # settle together without clipping or overshoot. Both themes must keep readable labels.
 record() {
@@ -60,8 +62,8 @@ record() {
   case "$key" in
     # Allow for the index request and a full transfer of the visible thumbnails.
     # Slow previews should settle into the same row bounds as their placeholders.
-    live) sleep 35 ;;
-    workshop) sleep 8 ;;
+    live) sleep 55 ;;
+    workshop|close) sleep 8 ;;
     *) sleep 4 ;;
   esac
   xcrun simctl io "$device" screenshot "$out/$key.png"
@@ -75,9 +77,14 @@ record dark dark
 record dark editor --editor
 # The public Workshop should retain its search and filters while loading. Check that
 # titles, authors, preview artwork and counters stay inside their rows after loading.
+# The second preview should recover from a timeout without displacing its neighbors.
 record light workshop --workshop --fixture
-evidence="$(xcrun simctl get_app_container "$device" org.devgram.preview data)/Documents"
 test -e "$evidence/qa-page"
+test -e "$evidence/qa-timeout"
 for i in 1 2 3; do test -e "$evidence/qa-image-$i"; done
+# Expect one transition back to the settings card and no Workshop error flash.
+record light close --close-workshop --fixture
+test -e "$evidence/qa-pending"
+test -e "$evidence/qa-cancelled"
 # In another process the fixture is not registered, so a service outage stays visible for diagnosis.
 record light live --workshop
