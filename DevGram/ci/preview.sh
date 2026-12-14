@@ -57,7 +57,13 @@ record() {
     exit 1
   fi
   xcrun simctl launch "$device" org.devgram.preview "$@"
-  if [[ "$key" == workshop ]]; then sleep 12; else sleep 4; fi
+  case "$key" in
+    # Allow for the index request and a full transfer of the visible thumbnails.
+    # Slow previews should settle into the same row bounds as their placeholders.
+    live) sleep 35 ;;
+    workshop) sleep 8 ;;
+    *) sleep 4 ;;
+  esac
   xcrun simctl io "$device" screenshot "$out/$key.png"
   kill -INT "$rec"
   wait "$rec" || test -s "$out/$key.mp4"

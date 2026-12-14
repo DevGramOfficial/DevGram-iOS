@@ -13,8 +13,11 @@ struct ModelTests {
         let badge = try DGBadge.lookup(badges, account: account)
         let legacy = try DGBadge.lookup(badges, account: other)
         let missing = try DGBadge.lookup(Data("{}".utf8), account: account)
+        let empty = try DGBadge.lookup(Data("null".utf8), account: account)
+        let unrecognized = try DGBadge.lookup(Data(#"{"101":99}"#.utf8), account: account)
         precondition(badge == DGBadge(title: "Hi Alex", number: 42))
         precondition(legacy?.title == "Поддержал DevGram" && missing == nil)
+        precondition(empty == nil && unrecognized == nil)
         var query = DGQuery()
         query.text = "A&B + Я"
         let url = query.url(offset: -5)
@@ -22,6 +25,22 @@ struct ModelTests {
         precondition(fields.first { $0.name == "q" }?.value == query.text)
         precondition(fields.first { $0.name == "offset" }?.value == "0")
         precondition(url.absoluteString.contains("%2B"))
+        for scope in DGQuery.Scope.allCases {
+            for section in DGQuery.Section.allCases {
+                for isFrame in [false, true] {
+                    let name = String(repeating: "Я", count: 80)
+                    let search = DGQuery(section: section, scope: scope, frames: isFrame, text: "  " + name + "a ")
+                    let link = search.url(offset: 10001)
+                    let parts = URLComponents(url: link, resolvingAgainstBaseURL: false)!
+                    let params = Dictionary(uniqueKeysWithValues: parts.queryItems!.map { ($0.name, $0.value ?? "") })
+                    precondition(parts.host == "api.devgram.space" && parts.scheme == "https")
+                    precondition(params == [
+                        "q": name, "offset": "10000", "section": section.rawValue,
+                        "scope": scope.rawValue, "kind": isFrame ? "frame" : "profile"
+                    ])
+                }
+            }
+        }
         let digest = String(repeating: "a", count: 64)
         func work(_ reference: String) throws -> DGWork {
             let item = #"{"id":1234567890123,"title":"Blue","preview":"\#(reference)","document":{"bannerColor":-1}}"#
