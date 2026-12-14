@@ -1,0 +1,123 @@
+#!/bin/bash
+# Manual UI check on disposable GitHub simulators only. A preview never needs login.
+set -euo pipefail
+test "${GITHUB_ACTIONS:-}" = true
+out="$PWD/build/walkthrough"
+tmp=$(mktemp -d)
+mkdir -p "$out"
+# Use exactly the simulator interaction binary shipped by XcodeBuildMCP.
+curl -fsSL --retry 2 -o "$tmp/mcp.tgz" https://registry.npmjs.org/xcodebuildmcp/-/xcodebuildmcp-2.7.0.tgz
+echo "648856847fa599a1e4e3d9bd0f2b204ee14928d4e8700d461be803d1960d07d4  $tmp/mcp.tgz" | shasum -a 256 -c -
+tar -xzf "$tmp/mcp.tgz" -C "$tmp" package/bundled
+axe() {
+  DYLD_FRAMEWORK_PATH="$tmp/package/bundled/Frameworks" "$tmp/package/bundled/axe" "$@" --udid "$device"
+}
+if test -f DevGramPreview.zip; then
+  ditto -x -k DevGramPreview.zip "$tmp"
+  app="$tmp/DevGramPreview.app"
+  bundle=org.devgram.preview
+else
+  ditto -x -k DevGram-simulator-arm64.zip "$tmp"
+  app="$tmp/Telegram.app"
+  bundle=org.devgram.messenger
+fi
+test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = "$bundle"
+
+# Wait for the labelled element before any tap. Save the last tree on failure.
+wait_for() {
+  local text=$1
+  for i in {1..12}; do
+    axe describe-ui > "$out/$family-tree.json"
+    if python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin), ensure_ascii=False))' < "$out/$family-tree.json" | grep -Fqi -- "$text"; then
+      return 0
+    fi
+    sleep 1
+  done
+  echo "Missing element $text"
+  xcrun simctl io "$device" screenshot "$out/$family-error.png"
+  return 1
+}
+tap() {
+  wait_for "$1"
+  axe tap --label "$1"
+  sleep 1
+}
+stop_video() {
+  if test -n "${rec:-}"; then
+    kill -INT "$rec" 2>/dev/null || true
+    wait "$rec" || true
+    rec=
+  fi
+}
+trap 'stop_video; rm -rf "$tmp"' EXIT
+
+open_preview() {
+  if test "$bundle" = org.devgram.messenger; then
+    xcrun simctl launch "$device" "$bundle" -AppleLanguages "($lang)"
+    wait_for "$explore"
+    sleep 1
+    xcrun simctl io "$device" screenshot "$out/$family-welcome.png"
+    axe tap --id Auth.Welcome.StartButton
+    sleep 1
+    wait_for "$guest"
+  else
+    xcrun simctl launch "$device" "$bundle" --fixture
+  fi
+  wait_for "$workshop"
+}
+
+# Expect a single centered welcome icon and a single sheet rising from the bottom.
+# The editor should push horizontally, and Save should return to the recolored card.
+# On relaunch the same palette should be visible before opening the Workshop.
+for family in iPhone iPad; do
+  device=$(xcrun simctl list devices available -j | python3 -c '
+import json,sys
+ds = [d for k,v in json.load(sys.stdin)["devices"].items() if ".iOS-" in k for d in v
+      if d["name"].startswith(sys.argv[1]) and d["state"] == "Shutdown"]
+print(next((d for d in ds if d["name"] == "iPhone 18 Pro"), ds[0])["udid"])' "$family")
+  echo "Testing $family $device"
+  xcrun simctl bootstatus "$device" -b
+  xcrun simctl install "$device" "$app"
+  if test "$family" = iPad || test "$bundle" = org.devgram.preview; then
+    lang=ru; explore="Посмотреть DevGram"; guest="Предпросмотр без входа"
+    editor=Оформление; color="Цвет 3"; save=Сохранить; workshop=Мастерская; frames=Рамки
+  else
+    lang=en; explore="Explore DevGram"; guest="Preview without sign-in"
+    editor=Appearance; color="Color 3"; save=Save; workshop=Workshop; frames=Frames
+  fi
+  if test "$family" = iPad; then
+    xcrun simctl ui "$device" appearance dark
+  else
+    xcrun simctl ui "$device" appearance light
+  fi
+  xcrun simctl io "$device" recordVideo --codec=h264 --force "$out/$family.mp4" > "$out/$family.log" 2>&1 &
+  rec=$!
+  for ((i=0;i<300;i++)); do
+    if grep -q 'Recording started' "$out/$family.log"; then break; fi
+    sleep 0.1
+  done
+  grep -q 'Recording started' "$out/$family.log"
+  open_preview
+  xcrun simctl io "$device" screenshot "$out/$family-start.png"
+  tap "$editor"
+  tap "$color"
+  wait_for 008C80
+  xcrun simctl io "$device" screenshot "$out/$family-editor.png"
+  tap "$save"
+  wait_for "$workshop"
+  xcrun simctl terminate "$device" "$bundle"
+  sleep 1
+  open_preview
+  xcrun simctl io "$device" screenshot "$out/$family-restored.png"
+  tap "$editor"
+  wait_for 008C80
+  wait_for 003E52
+  tap "$save"
+  tap "$workshop"
+  wait_for "$frames"
+  sleep 6
+  xcrun simctl io "$device" screenshot "$out/$family-workshop.png"
+  stop_video
+  xcrun simctl terminate "$device" "$bundle"
+  xcrun simctl shutdown "$device"
+done

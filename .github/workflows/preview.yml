@@ -7,6 +7,10 @@ on:
         description: Apple Silicon test environment
         default: xcode-27
         options: [xcode-27, macos-26, macos-15]
+      test_run:
+        description: Optional completed main-branch run ID to check a built app with real taps
+        type: string
+        required: false
   push:
     branches: [main]
     paths:
@@ -19,7 +23,45 @@ on:
 permissions:
   contents: read
 jobs:
+  walkthrough:
+    if: github.event_name == 'workflow_dispatch' && inputs.test_run != ''
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 18
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: DevGram/Tests
+      - name: Fetch the selected DevGram simulator build
+        env:
+          TEST_RUN: ${{ inputs.test_run }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$TEST_RUN" =~ ^[0-9]+$ ]] || exit 1
+          metadata=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$TEST_RUN")
+          jq -e --arg repo "$GITHUB_REPOSITORY" '
+            .head_repository.full_name == $repo and .head_branch == "main" and
+            (.event == "push" or .event == "workflow_dispatch") and .conclusion == "success"
+          ' <<< "$metadata" > /dev/null
+          case $(jq -r .path <<< "$metadata") in
+            .github/workflows/build.yml) artifact=DevGram-simulator-$(jq -r .run_number <<< "$metadata") ;;
+            .github/workflows/preview.yml) artifact=DevGram-Settings-Simulator ;;
+            *) exit 1 ;;
+          esac
+          gh run download "$TEST_RUN" -R "$GITHUB_REPOSITORY" --name "$artifact"
+      - name: Check the card editor, persistence and Workshop on an isolated simulator
+        run: bash DevGram/Tests/Walkthrough.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DevGram-walkthrough
+          path: build/walkthrough/
+          retention-days: 3
   preview:
+    if: inputs.test_run == ''
     runs-on: ${{ inputs.runner || 'xcode-27' }}
     timeout-minutes: 26
     steps:
