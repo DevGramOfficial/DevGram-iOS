@@ -1,0 +1,48 @@
+name: DevGram iOS
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+permissions:
+  contents: read
+concurrency:
+  group: devgram-simulator-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  simulator:
+    runs-on: xcode-27
+    timeout-minutes: 115
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Select pinned Apple toolchain
+        run: |
+          version=$(python3 -c 'import json;print(json.load(open("versions.json"))["xcode"])')
+          sudo xcode-select -s "/Applications/Xcode_${version}.app/Contents/Developer"
+          xcodebuild -version
+          uname -m
+          df -h .
+      - name: Checkout pinned submodules
+        run: |
+          git submodule update --init --recursive --jobs 6 --depth 1
+          git submodule status
+          df -h .
+      - name: Build DevGram for iOS Simulator
+        shell: bash
+        run: |
+          set -o pipefail
+          DevGram/ci/build-simulator.sh 2>&1 | tee "$RUNNER_TEMP/devgram-build.log"
+      - name: Upload simulator app
+        uses: actions/upload-artifact@v4
+        with:
+          name: DevGram-simulator-${{ github.run_number }}
+          path: build/devgram/DevGram-simulator-arm64.zip
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: error
+      - if: always()
+        run: df -h .
