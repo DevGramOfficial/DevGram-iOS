@@ -40,6 +40,15 @@ if [[ "$platform" == IOS ]]; then
     echo 'build --define=apple.compress_ipa=true' >> .bazelrc
 fi
 configuration="${DEVGRAM_CONFIGURATION:-DevGram/ci/simulator.json}"
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+    python3 - "$configuration" <<'PY'
+import json, sys
+from pathlib import Path
+config = json.loads(Path(sys.argv[1]).read_text())
+if str(config["api_id"]) != "0" or config["api_hash"] != "0" * 32:
+    raise SystemExit("Public builds require the credential-free configuration")
+PY
+fi
 python3 -u build-system/Make/Make.py build \
   --configurationPath="$configuration" \
   --xcodeManagedCodesigning --configuration="$config" \
@@ -52,8 +61,14 @@ python3 - "$app/Info.plist" "$configuration" "$platform" <<'PY'
 import json, plistlib, sys
 from pathlib import Path
 
-info = plistlib.loads(Path(sys.argv[1]).read_bytes())
-scheme = json.loads(Path(sys.argv[2]).read_text())["app_specific_url_scheme"]
+plist = Path(sys.argv[1])
+info = plistlib.loads(plist.read_bytes())
+configuration = json.loads(Path(sys.argv[2]).read_text())
+scheme = configuration["app_specific_url_scheme"]
+if info.get("DevGramStandalone") is not True or (plist.parent / "DevGramAPI.plist").exists():
+    raise SystemExit("Invalid standalone app configuration")
+if info.get("DevGramLocalConfigurationVersion") != int(str(configuration["api_id"]) == "0"):
+    raise SystemExit("Unexpected local configuration mode")
 platform = "iPhoneOS" if sys.argv[3] == "IOS" else "iPhoneSimulator"
 if info.get("CFBundleDisplayName") != "DevGram" or info.get("CFBundleIdentifier") != "org.devgram.messenger":
     raise SystemExit("Incorrect DevGram app identity")

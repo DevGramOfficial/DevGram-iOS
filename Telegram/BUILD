@@ -54,6 +54,7 @@ load(
     "telegram_bazel_path",
     "telegram_use_xcode_managed_codesigning",
     "telegram_bundle_id",
+    "telegram_api_id",
     "telegram_app_specific_url_scheme",
     "telegram_aps_environment",
     "telegram_team_id",
@@ -417,6 +418,19 @@ plist_fragment(
     <string>{buildNumber}</string>
     """,
     defaults = {"buildNumber": "1"},
+)
+
+# Only a standalone, unconfigured build can accept a local app configuration
+# between packaging and signing. The public build never receives the API pair.
+plist_fragment(
+    name = "DevGramStandaloneInfoPlist",
+    extension = "plist",
+    template = """
+    <key>DevGramStandalone</key>
+    <true/>
+    <key>DevGramLocalConfigurationVersion</key>
+    <integer>{version}</integer>
+    """.format(version = 1 if telegram_api_id == "0" else 0),
 )
 
 plist_fragment(
@@ -2050,7 +2064,10 @@ ios_application(
         ":VersionInfoPlist",
         ":RequiredDeviceCapabilitiesPlist",
         ":UrlTypesInfoPlist",
-    ],
+    ] + select({
+        ":disableExtensionsSetting": [":DevGramStandaloneInfoPlist"],
+        "//conditions:default": [],
+    }),
     app_icons = [ ":{}_icon".format(name) for name in composer_icon_folders ],
     alternate_icons = [
         ":{}".format(name) for name in alternate_icon_folders

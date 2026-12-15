@@ -133,6 +133,30 @@ API_AVAILABLE(ios(10))
     if (self != nil) {
         _apiId = APP_CONFIG_API_ID;
         _apiHash = @(APP_CONFIG_API_HASH);
+
+#if APP_CONFIG_API_ID == 0
+        // Only read a local, signed app resource. Never accept parameters from
+        // URLs, downloaded files, the pasteboard or user preferences.
+        NSBundle *bundle = [NSBundle mainBundle];
+        if ([[bundle objectForInfoDictionaryKey:@"DevGramLocalConfigurationVersion"] isEqual:@1]) {
+            NSURL *url = [bundle URLForResource:@"DevGramAPI" withExtension:@"plist"];
+            NSDictionary *config = url == nil ? nil : [NSDictionary dictionaryWithContentsOfURL:url error:NULL];
+            NSString *identifier = config[@"api_id"];
+            NSString *hash = config[@"api_hash"];
+            if ([identifier isKindOfClass:[NSString class]] && [hash isKindOfClass:[NSString class]] &&
+                identifier.length <= 10 && hash.length == 32) {
+                long long value = identifier.longLongValue;
+                NSCharacterSet *invalid = [[NSCharacterSet characterSetWithCharactersInString:@"0123456789abcdef"] invertedSet];
+                if (value > 0 && value <= INT32_MAX &&
+                    [identifier isEqualToString:[NSString stringWithFormat:@"%lld", value]] &&
+                    [hash rangeOfCharacterFromSet:invalid].location == NSNotFound &&
+                    ![hash isEqualToString:@"00000000000000000000000000000000"]) {
+                    _apiId = (int32_t)value;
+                    _apiHash = [hash copy];
+                }
+            }
+        }
+#endif
         
         _dataDict = [[NSMutableDictionary alloc] init];
         

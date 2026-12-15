@@ -93,6 +93,8 @@ submodules/TelegramCore/Sources/State/Core/SwiftPMGenerated/
 # Local DevGram configurations and signing material
 /DevGram/ci/*.local.json
 /DevGram/private/
+DevGramAPI.plist
+DevGram-*-configured*.zip
 *.p12
 *.mobileprovision
 *.p8

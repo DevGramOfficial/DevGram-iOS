@@ -65,6 +65,23 @@ import AlertComponent
 
 private let handleVoipNotifications = false
 
+// A standalone IPA has no app extensions. Use the same private container and
+// keychain on every launch, even if a later signing profile includes App Groups.
+private let devGramStandalone = Bundle.main.object(forInfoDictionaryKey: "DevGramStandalone") as? Bool == true
+
+private func devGramStandaloneContainer() throws -> URL {
+    let manager = FileManager.default
+    // performAppGroupUpgrades owns its entire base directory. Never point it
+    // directly at Application Support, where other subsystems store their data.
+    let support = try manager.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+    var container = support.appendingPathComponent("DevGram", isDirectory: true)
+    try manager.createDirectory(atPath: rootPathForBasePath(container.path), withIntermediateDirectories: true)
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = true
+    try container.setResourceValues(values)
+    return container
+}
+
 private func isTonTransferUrl(_ url: URL) -> Bool {
     return url.scheme?.lowercased() == "ton" && url.host?.lowercased() == "transfer"
         && WalletContext.transferAddress(from: url.absoluteString) != nil
@@ -308,7 +325,9 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         let appGroupName = "group.\(baseAppBundleId)"
 
         let configuration = URLSessionConfiguration.background(withIdentifier: identifier)
-        configuration.sharedContainerIdentifier = appGroupName
+        if !devGramStandalone {
+            configuration.sharedContainerIdentifier = appGroupName
+        }
         configuration.isDiscretionary = false
         let session = URLSession(configuration: configuration, delegate: self, delegateQueue: .main)
         self.urlSessions.append(session)
@@ -561,10 +580,15 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         
         let baseAppBundleId = Bundle.main.bundleIdentifier!
         let appGroupName = "group.\(baseAppBundleId)"
-        try! PasscodeEnvironment.shared.configure(PasscodeConfiguration(appGroupIdentifier: appGroupName, processRole: .mainApp, biometricKeychainService: walletBiometricKeychainService), privateAccessGroup: {
+        try! PasscodeEnvironment.shared.configure(PasscodeConfiguration(appGroupIdentifier: appGroupName, processRole: .mainApp, biometricKeychainService: walletBiometricKeychainService, usesAppPrivateKeychain: devGramStandalone), privateAccessGroup: {
             BuildConfig.keychainAccessGroup(baseAppBundleId: baseAppBundleId)
         })
-        let maybeAppGroupUrl = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupName)
+        let maybeAppGroupUrl: URL?
+        if devGramStandalone {
+            maybeAppGroupUrl = try? devGramStandaloneContainer()
+        } else {
+            maybeAppGroupUrl = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupName)
+        }
         
         let buildConfig = BuildConfig(baseAppBundleId: baseAppBundleId)
         self.buildConfig = buildConfig
