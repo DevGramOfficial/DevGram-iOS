@@ -7,9 +7,11 @@ DevGram is an unofficial Telegram client for iPhone and iPad. This development t
 <details>
 <summary>Как попробовать DevGram на русском</summary>
 
-В тестовой сборке нажмите **«Посмотреть DevGram»**. Можно открыть мастерскую, добавить работу в избранное и подобрать цвета карточки. Изменения хранятся на устройстве. После входа в настроенной сборке эти функции доступны в **Настройки → DevGram**.
+Если на первом экране есть **Start Messaging**, нажмите эту кнопку для входа в Telegram по номеру телефона. После входа откройте **Настройки → DevGram**.
 
-Публичный архив для iPhone и iPad требует подписи Apple. Вход в Telegram в нём недоступен. Архив для симулятора запускается на Mac с Apple Silicon.
+Если видите **«Посмотреть DevGram»**, у вас архив без настроек Telegram API. В нём можно открыть мастерскую, добавить работу в избранное и подобрать цвета карточки. Изменения хранятся на устройстве.
+
+Для входа в сборке из GitHub Actions разработчик может [добавить параметры своего приложения локально](#configure-telegram-sign-in) до подписи. Пересобирать клиент для этого не нужно. Установка на iPhone и iPad требует подписи и профиля Apple.
 
 </details>
 
@@ -52,19 +54,36 @@ DevGram/ci/build-simulator.sh
 
 A successful build writes `build/devgram/DevGram-simulator-arm64.zip`. Unzip it and install the enclosed app on a booted Apple Silicon simulator with `xcrun simctl install booted Telegram.app`. GitHub Actions uses the same script. It checks the bundle name, identifier and target platform before uploading the zip.
 
-**Telegram sign-in is unavailable with the public test configuration.** For local testing, copy [simulator.json](DevGram/ci/simulator.json) outside this checkout, supply [your own Telegram application credentials](https://core.telegram.org/api/obtaining_api_id), then pass the path using `DEVGRAM_CONFIGURATION`. Keep the DevGram simulator bundle identifier. Do not publish that file or binaries containing private credentials.
+For a local build with sign-in, copy [simulator.json](DevGram/ci/simulator.json) outside this checkout, supply [your own Telegram application credentials](https://core.telegram.org/api/obtaining_api_id), then pass the path using `DEVGRAM_CONFIGURATION`. Keep the DevGram bundle identifier. You can also configure a compatible GitHub build locally as described below.
 
 ### Device archive
 
 Choose **Run workflow → unsigned-device** under [DevGram iOS](https://github.com/DevGramOfficial/DevGram-iOS/actions/workflows/build.yml), or run `DevGram/ci/build-client.sh unsigned-device` locally. This builds a debug archive for arm64 iPhone and iPad hardware. The workflow checks the Mach-O platform, architecture, bundle name and identifier before uploading `DevGram-unsigned-arm64.ipa`.
 
-Both public targets omit extensions and use the same test configuration. The device archive needs Apple signing and provisioning before installation. It has no working Telegram sign-in credentials. Only the simulator target runs the launch check.
+Both targets omit extensions and use the app's own container and private keychain group. GitHub builds use a preview configuration. Only the simulator target runs the launch check.
+
+### Configure Telegram sign-in
+
+Download a standalone build from the [build workflow](https://github.com/DevGramOfficial/DevGram-iOS/actions/workflows/build.yml) and unzip the outer GitHub download. Use a private JSON file containing your application's `api_id` and `api_hash`, or the DevGram application's Gradle properties file with `APP_ID` and `APP_HASH`. No phone number, login code or Telegram session belongs in this file.
+
+Run the following command on your own computer, before signing, with the paths to the original IPA and your local configuration.
+
+```sh
+python3 DevGram/ci/configure_client.py DevGram-unsigned-arm64.ipa DevGram-configured.ipa \
+  --configuration "$HOME/DevGram.local.json"
+```
+
+The tool checks the bundle and creates a new archive containing the two application parameters. It rejects old preview builds, already configured device archives and signed IPAs. **Keep the configured archive private.** Anyone with the file can read the application parameters. Sign the app and its frameworks with your Apple identity and use a provisioning profile for the device. Open **Start Messaging** for Telegram's standard sign-in flow.
+
+For a simulator use the same command with `DevGram-simulator-arm64.zip` and `DevGram-configured-simulator.zip`. Unzip it, run `codesign --force --sign - --preserve-metadata=entitlements,identifier Telegram.app` on your Mac, then install it on the simulator.
 
 ## Run the checks separately
 
 The settings workflow compiles the model tests and a small simulator host using the same UI sources as the client. This lets you inspect light and dark appearance and the editor without signing in. The preview artifact runs independently of the full Telegram build.
 
 To check an existing simulator build, use **DevGram settings checks → Run workflow** and enter its completed `main` run ID in `test_run`. The check opens the editor on an iPhone and iPad simulator, saves a palette, relaunches the app, verifies both HEX values and opens the Workshop. Screenshots and recordings are available in the walkthrough artifact. The full client check also exercises the public welcome button and dismissal of the settings sheet.
+
+Select **sign-in** for a full client simulator build to check the native country and phone fields with synthetic application settings. The test stops before entering a number or requesting a login code. Run `python3 DevGram/Tests/test_configuration.py` to check archive handling and, on macOS, the native configuration loader.
 
 ```sh
 swiftc -parse-as-library -swift-version 5 \
