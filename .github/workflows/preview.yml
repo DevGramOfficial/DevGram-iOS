@@ -11,11 +11,18 @@ on:
         description: Optional completed main-branch run ID to check a built app with real taps
         type: string
         required: false
+      screen:
+        description: Screen to check on a completed simulator build
+        type: choice
+        default: preview
+        options: [preview, sign-in]
   push:
     branches: [main]
     paths:
       - '.github/workflows/preview.yml'
       - 'DevGram/Tests/**'
+      - 'DevGram/ci/configure_client.py'
+      - 'submodules/BuildConfig/**'
       - 'submodules/Camera/Sources/DevGramRoundVideo.swift'
       - 'DevGram/ci/preview.sh'
       - 'submodules/SettingsUI/Sources/DevGram/**'
@@ -34,7 +41,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          sparse-checkout: DevGram/Tests
+          sparse-checkout: DevGram
       - name: Fetch the selected DevGram simulator build
         env:
           TEST_RUN: ${{ inputs.test_run }}
@@ -52,8 +59,10 @@ jobs:
             *) exit 1 ;;
           esac
           gh run download "$TEST_RUN" -R "$GITHUB_REPOSITORY" --name "$artifact"
-      - name: Check the card editor, persistence and Workshop on an isolated simulator
+      - name: Check the selected flow on isolated iPhone and iPad simulators
         timeout-minutes: 42
+        env:
+          DEVGRAM_TEST_SCREEN: ${{ inputs.screen }}
         run: bash DevGram/Tests/Walkthrough.sh
       - if: always()
         uses: actions/upload-artifact@v4
@@ -71,6 +80,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             DevGram
+            submodules/BuildConfig
             submodules/SettingsUI/Sources/DevGram
             submodules/Camera/Sources
             submodules/TelegramUI/Components/Settings/SettingsModel
@@ -83,6 +93,7 @@ jobs:
           xcodebuild -version
       - name: Verify model and settings layout
         run: |
+          python3 DevGram/Tests/test_configuration.py
           xcrun swiftc -parse-as-library -swift-version 5 -warnings-as-errors \
             submodules/SettingsUI/Sources/DevGram/DGModel.swift \
             submodules/TelegramUI/Components/Settings/SettingsModel/Sources/SettingsRows.swift \

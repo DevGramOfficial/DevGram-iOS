@@ -1,5 +1,5 @@
 #!/bin/bash
-# Manual UI check on disposable GitHub simulators only. A preview never needs login.
+# Manual UI check on disposable GitHub simulators only. No account is used.
 set -euo pipefail
 test "${GITHUB_ACTIONS:-}" = true
 out="$PWD/build/walkthrough"
@@ -12,7 +12,15 @@ tar -xzf "$tmp/mcp.tgz" -C "$tmp" package/bundled
 axe() {
   DYLD_FRAMEWORK_PATH="$tmp/package/bundled/Frameworks" "$tmp/package/bundled/axe" "$@" --udid "$device"
 }
-if test -f DevGramPreview.zip; then
+if test "${DEVGRAM_TEST_SCREEN:-preview}" = sign-in; then
+  # Synthetic app settings only. Re-sign the simulator bundle after adding its resource.
+  python3 DevGram/ci/configure_client.py DevGram-simulator-arm64.zip "$tmp/test.zip" --simulator-fixture
+  ditto -x -k "$tmp/test.zip" "$tmp"
+  app="$tmp/Telegram.app"
+  bundle=org.devgram.messenger
+  codesign --force --sign - --preserve-metadata=entitlements,identifier "$app"
+  codesign --verify "$app"
+elif test -f DevGramPreview.zip; then
   ditto -x -k DevGramPreview.zip "$tmp"
   app="$tmp/DevGramPreview.app"
   bundle=org.devgram.preview
@@ -55,6 +63,24 @@ stop_video() {
   fi
 }
 trap 'stop_video; rm -rf "$tmp"' EXIT
+
+open_sign_in() {
+  # A single tap should take the welcome screen to the native country and
+  # phone fields. The keyboard must leave both fields visible. Stop there.
+  xcrun simctl launch "$device" "$bundle" --ui-test -AppleLanguages "(en)"
+  wait_for 'Start Messaging'
+  sleep 1
+  xcrun simctl io "$device" screenshot "$out/$family-welcome.png"
+  if grep -Fq 'Auth.Welcome.StartButton' "$out/$family-tree.json"; then
+    axe tap --id Auth.Welcome.StartButton
+  else
+    axe tap --label 'Start Messaging'
+  fi
+  sleep 2
+  wait_for 'Auth.PhoneEntry.PhoneNumberField'
+  grep -Fq 'Auth.PhoneEntry.CountryCodeField' "$out/$family-tree.json"
+  xcrun simctl io "$device" screenshot "$out/$family-phone.png"
+}
 
 open_preview() {
   if test "$bundle" = org.devgram.messenger; then
@@ -108,6 +134,13 @@ print(next((d for d in ds if d["name"] == "iPhone 18 Pro"), ds[0])["udid"])' "$f
     sleep 0.1
   done
   grep -q 'Recording started' "$out/$family.log"
+  if test "${DEVGRAM_TEST_SCREEN:-preview}" = sign-in; then
+    open_sign_in
+    stop_video
+    xcrun simctl terminate "$device" "$bundle"
+    xcrun simctl shutdown "$device"
+    continue
+  fi
   open_preview
   xcrun simctl io "$device" screenshot "$out/$family-start.png"
   tap "$editor"

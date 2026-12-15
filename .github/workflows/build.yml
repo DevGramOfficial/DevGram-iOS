@@ -15,6 +15,7 @@ on:
       - '.github/workflows/preview.yml'
       - 'DevGram/Tests/**'
       - 'DevGram/ci/preview.sh'
+      - 'DevGram/ci/configure_client.py'
 permissions:
   contents: read
 concurrency:
